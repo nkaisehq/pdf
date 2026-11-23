@@ -908,7 +908,6 @@ export type AccountWithParent = {
 
 /** An account that can have a Platform Subscription */
 export type AccountWithPlatformSubscription = {
-  legacyPlan: HostPlan;
   platformBilling?: Maybe<PlatformBilling>;
   /** Returns the current platform subscription */
   platformSubscription?: Maybe<PlatformSubscription>;
@@ -2183,7 +2182,6 @@ export type Cooperative = Account &
     /** KYC Verification requests made by this account */
     kycVerificationRequests: KycVerificationCollection;
     legacyId: Scalars['Int']['output'];
-    legacyPlan: HostPlan;
     /** The legal documents associated with this account */
     legalDocuments?: Maybe<Array<Maybe<LegalDocument>>>;
     /** Private, legal name. Used for expense receipts, taxes, etc. Scope: "account". */
@@ -6433,7 +6431,6 @@ export type Host = Account &
     /** KYC Verification requests made by this account */
     kycVerificationRequests: KycVerificationCollection;
     legacyId: Scalars['Int']['output'];
-    legacyPlan: HostPlan;
     /** The legal documents associated with this account */
     legalDocuments?: Maybe<Array<Maybe<LegalDocument>>>;
     /** Private, legal name. Used for expense receipts, taxes, etc. Scope: "account". */
@@ -6493,8 +6490,6 @@ export type Host = Account &
     pendingApplications: HostApplicationCollection;
     /** Logged-in user permissions on an account */
     permissions: AccountPermissions;
-    /** @deprecated 2026-04-02: Replaced by new pricing */
-    plan: HostPlan;
     platformBilling?: Maybe<PlatformBilling>;
     /** Returns true if a custom contribution to BetterLife can be submitted for contributions made to this account */
     platformContributionAvailable: Scalars['Boolean']['output'];
@@ -7362,43 +7357,6 @@ export type HostMetricsTimeSeries = {
   totalReceived: TimeSeriesAmountWithKind;
   /** History of the total money spent by this host */
   totalSpent: TimeSeriesAmountWithKind;
-};
-
-/** The name of the current plan and its characteristics. */
-export type HostPlan = {
-  __typename?: 'HostPlan';
-  /** Whether this plan allows to use the added funds feature */
-  addedFunds?: Maybe<Scalars['Int']['output']>;
-  /** Amount limit for the added funds feature under this plan */
-  addedFundsLimit?: Maybe<Scalars['Int']['output']>;
-  /** Whether this plan allows to use the bank transfers feature */
-  bankTransfers?: Maybe<Scalars['Int']['output']>;
-  /** Amount limit for the bank transfers feature under this plan */
-  bankTransfersLimit?: Maybe<Scalars['Int']['output']>;
-  /** Whether this plan allows to use the host dashboard */
-  hostDashboard?: Maybe<Scalars['Boolean']['output']>;
-  /** Charge on revenues made through Host Fees. */
-  hostFeeSharePercent?: Maybe<Scalars['Float']['output']>;
-  /** Ability to charge Host Fees. */
-  hostFees?: Maybe<Scalars['Boolean']['output']>;
-  /** Number of cooperatives hosted */
-  hostedCooperatives?: Maybe<Scalars['Int']['output']>;
-  /** Max number of cooperatives than can be hosted */
-  hostedCooperativesLimit?: Maybe<Scalars['Int']['output']>;
-  /** The public id identifying the account (ie: 5v08jk63-w4g9nbpz-j7qmyder-p7ozax5g) */
-  id: Scalars['String']['output'];
-  /** Whether this plan allows to use the manual payments feature */
-  manualPayments?: Maybe<Scalars['Boolean']['output']>;
-  /** The name of the plan */
-  name?: Maybe<Scalars['String']['output']>;
-  /** Ability to collect Platform Tips. */
-  platformTips?: Maybe<Scalars['Boolean']['output']>;
-  /** The resource public id (ie: acc_xxxxxxxx) */
-  publicId: Scalars['String']['output'];
-  /** Whether this plan allows to use the transferwise payouts feature */
-  transferwisePayouts?: Maybe<Scalars['Int']['output']>;
-  /** Amount limit for the transferwise payouts feature under this plan */
-  transferwisePayoutsLimit?: Maybe<Scalars['Int']['output']>;
 };
 
 export type HostStats = {
@@ -10965,7 +10923,6 @@ export type Organization = Account &
     /** KYC Verification requests made by this account */
     kycVerificationRequests: KycVerificationCollection;
     legacyId: Scalars['Int']['output'];
-    legacyPlan: HostPlan;
     /** The legal documents associated with this account */
     legalDocuments?: Maybe<Array<Maybe<LegalDocument>>>;
     /** Private, legal name. Used for expense receipts, taxes, etc. Scope: "account". */
@@ -13564,7 +13521,6 @@ export type QueryAccountsArgs = {
   onlyOpenToApplications?: InputMaybe<Scalars['Boolean']['input']>;
   orderBy?: InputMaybe<OrderByInput>;
   parent?: InputMaybe<Array<InputMaybe<AccountReferenceInput>>>;
-  plan?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
   searchTerm?: InputMaybe<Scalars['String']['input']>;
   skipGuests?: InputMaybe<Scalars['Boolean']['input']>;
   skipRecentAccounts?: InputMaybe<Scalars['Boolean']['input']>;

@@ -148,7 +148,7 @@ enum OAuthScope {
   webhooks
 
   """
-  Administrate fiscal hosts.
+  Administrate Cooperative Hosts.
   """
   host
 
@@ -211,6 +211,16 @@ interface Account {
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -259,7 +269,7 @@ interface Account {
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -374,6 +384,11 @@ interface Account {
     Specific account to query the membership of.
     """
     account: AccountReferenceInput
+
+    """
+    Filter members by tier
+    """
+    tier: TierReferenceInput
     orderBy: OrderByInput! = { field: CREATED_AT, direction: DESC }
 
     """
@@ -513,7 +528,7 @@ interface Account {
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -743,7 +758,7 @@ interface Account {
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -752,6 +767,21 @@ interface Account {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Webhooks registered on this account. Only available to admins. Scope: "webhooks".
+  """
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     """
     The number of results to fetch (default 10, max 1000)
@@ -1127,7 +1157,7 @@ interface Account {
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -2257,7 +2287,7 @@ type Order {
   paymentProcessorUrl: String
 
   """
-  Host fee percent attached to the Order.
+  Administration fee percent attached to the Order.
   """
   hostFeePercent: Float
 
@@ -3046,6 +3076,16 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -3090,7 +3130,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -3230,7 +3270,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     searchTerm: String
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -3381,7 +3421,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -3611,7 +3651,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -3620,6 +3660,17 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     direction: ExpenseDirection
 
@@ -3979,7 +4030,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -4063,17 +4114,6 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     """
     accounts: [AccountReferenceInput!]
   ): KYCVerificationCollection!
-  webhooks(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): WebhookCollection!
 
   """
   Number of unique financial contributors.
@@ -4166,13 +4206,11 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   """
   platformSubscription: PlatformSubscription
   platformBilling(billingPeriod: PlatformBillingPeriodInput): PlatformBilling
-  legacyPlan: HostPlan!
   hostFeePercent: Float
   totalHostedCooperatives: Int @deprecated(reason: "2023-03-20: Renamed to totalHostedAccounts")
   totalHostedAccounts: Int
   isOpenToApplications: Boolean
   termsUrl: URL
-  plan: HostPlan! @deprecated(reason: "2026-04-02: Replaced by new pricing")
 
   """
   EXPERIMENTAL (this may change or be removed)
@@ -4233,7 +4271,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   hostContributionsReport(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): HostExpensesReports
 
   """
-  Applications for this host
+  Applications for this host. Scope: "applications".
   """
   hostApplications(
     """
@@ -4268,7 +4306,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   ): HostApplicationCollection!
 
   """
-  Pending applications for this host
+  Pending applications for this host. Scope: "applications".
   """
   pendingApplications(
     """
@@ -4399,7 +4437,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     isUnhosted: Boolean = false
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -5013,7 +5051,6 @@ interface AccountWithPlatformSubscription {
   """
   platformSubscription: PlatformSubscription
   platformBilling(billingPeriod: PlatformBillingPeriodInput): PlatformBilling
-  legacyPlan: HostPlan!
 }
 
 type PlatformSubscription {
@@ -5116,6 +5153,11 @@ type PlatformBilling {
   dueDate: DateTime!
   base: PlatformBillingBase!
   additional: PlatformBillingAdditional!
+
+  """
+  Crowdfunding fee charged on contributions for plans without platform tips
+  """
+  crowdfunding: PlatformBillingCrowdfunding!
   totalAmount: Amount!
   expenses: [Expense!]!
 }
@@ -5179,94 +5221,26 @@ type PlatformBillingAdditionalUtilizationCharges {
   expensesPaid: Amount!
 }
 
+type PlatformBillingCrowdfunding {
+  """
+  Crowdfunding contributions subject to the fee during the billing period
+  """
+  totalAmount: Amount!
+
+  """
+  The fee percentage applied to crowdfunding contributions
+  """
+  feePercent: Float!
+
+  """
+  The resulting crowdfunding fee
+  """
+  fee: Amount!
+}
+
 input PlatformBillingPeriodInput {
   year: Int!
   month: PlatformBillingMonth!
-}
-
-"""
-The name of the current plan and its characteristics.
-"""
-type HostPlan {
-  """
-  The public id identifying the account (ie: 5v08jk63-w4g9nbpz-j7qmyder-p7ozax5g)
-  """
-  id: String!
-
-  """
-  The resource public id (ie: acc_xxxxxxxx)
-  """
-  publicId: String!
-
-  """
-  The name of the plan
-  """
-  name: String
-
-  """
-  Number of cooperatives hosted
-  """
-  hostedCooperatives: Int
-
-  """
-  Max number of cooperatives than can be hosted
-  """
-  hostedCooperativesLimit: Int
-
-  """
-  Whether this plan allows to use the added funds feature
-  """
-  addedFunds: Int
-
-  """
-  Amount limit for the added funds feature under this plan
-  """
-  addedFundsLimit: Int
-
-  """
-  Whether this plan allows to use the host dashboard
-  """
-  hostDashboard: Boolean
-
-  """
-  Whether this plan allows to use the manual payments feature
-  """
-  manualPayments: Boolean
-
-  """
-  Whether this plan allows to use the bank transfers feature
-  """
-  bankTransfers: Int
-
-  """
-  Amount limit for the bank transfers feature under this plan
-  """
-  bankTransfersLimit: Int
-
-  """
-  Whether this plan allows to use the transferwise payouts feature
-  """
-  transferwisePayouts: Int
-
-  """
-  Amount limit for the transferwise payouts feature under this plan
-  """
-  transferwisePayoutsLimit: Int
-
-  """
-  Ability to charge Host Fees.
-  """
-  hostFees: Boolean
-
-  """
-  Charge on revenues made through Host Fees.
-  """
-  hostFeeSharePercent: Float
-
-  """
-  Ability to collect Platform Tips.
-  """
-  platformTips: Boolean
 }
 
 """
@@ -5383,7 +5357,7 @@ All supported expense types
 """
 enum HostFeeStructure {
   """
-  Use global host fees
+  Use global administration fees
   """
   DEFAULT
 
@@ -5659,12 +5633,12 @@ enum ExpenseType {
   UNCLASSIFIED
 
   """
-  Credit Card Charge: Payment done using an issued (virtual) credit card issued by your Fiscal Host.
+  Credit Card Charge: Payment done using an issued (virtual) credit card issued by your Cooperative Host.
   """
   CHARGE
 
   """
-  Settlement: expense generated by BetterLife to collect money owed by Fiscal Hosts.
+  Settlement: expense generated by BetterLife to collect money owed by Cooperative Hosts.
   """
   SETTLEMENT
 
@@ -5716,17 +5690,17 @@ input PayoutMethodReferenceInput {
 
 enum HostContext {
   """
-  Both the Host Organizations internal accounts and Hosted Cooperatives
+  Both the Cooperative Host internal accounts and Managed Cooperatives
   """
   ALL
 
   """
-  Only the Host Organization (including its projects/events)
+  Only the Cooperative Host (including its projects/events)
   """
   INTERNAL
 
   """
-  Only Hosted Cooperatives (including their projects/events)
+  Only Managed Cooperatives (including their projects/events)
   """
   HOSTED
 }
@@ -5774,11 +5748,11 @@ enum ExpectedFundsFilter {
 }
 
 """
-Filters orders based on whether the opposite account (the other side of the order) is internal or external. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children (events/projects).
+Filters orders based on whether the opposite account (the other side of the order) is internal or external. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children (events/projects).
 """
 enum OppositeAccountScope {
   """
-  Only orders where the opposite account is within the same scope (same fiscal host, or same account hierarchy)
+  Only orders where the opposite account is within the same scope (same Cooperative Host, or same account hierarchy)
   """
   INTERNAL
 
@@ -5789,139 +5763,29 @@ enum OppositeAccountScope {
 }
 
 """
-A collection of "Expenses"
+A collection of webhooks
 """
-type ExpenseCollection implements Collection {
+type WebhookCollection implements Collection {
   offset: Int
   limit: Int
   totalCount: Int
-  nodes: [Expense]
-  totalAmount: ExpenseCollectionTotalAmount
-
-  """
-  The accounts that are payees of the expenses in this collection (scoped to the main query arguments), regardless of pagination. Returns a paginated and searchable collection.
-  """
-  payees(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-
-    """
-    Search term to filter by name or slug
-    """
-    searchTerm: String
-  ): AccountCollection!
-}
-
-type ExpenseCollectionTotalAmount {
-  amount(currency: Currency = USD): Amount
-  amountsByCurrency: [Amount]
+  nodes: [Webhook]
 }
 
 """
-Describes the role of the filtered account/host in an expense. Controls which side the account, accounts, and host/hostContext arguments apply to.
+An webhook attached to an account
 """
-enum ExpenseDirection {
-  """
-  Submitted: The account is the one who submitted the expense and possibly the beneficiary.
-  """
-  SUBMITTED
+type Webhook {
+  id: String!
 
   """
-  Received: The account is the one who received the expense and the one who's paying for it.
+  The resource public id (ie: not_xxxxxxxx)
   """
-  RECEIVED
-}
-
-"""
-Describes the values allowed to filter expenses, namely all the expense statuses and the special "READY_TO_PAY" value.
-"""
-enum ExpenseStatusFilter {
-  DRAFT
-  UNVERIFIED
-  PENDING
-  INCOMPLETE
-  APPROVED
-  REJECTED
-  PROCESSING
-  ERROR
-  PAID
-  SCHEDULED_FOR_PAYMENT
-  SPAM
-  CANCELED
-  INVITE_DECLINED
-
-  """
-  Only expenses that are ready to be paid (must be approved, have the sufficiant balance and have the tax forms completed)
-  """
-  READY_TO_PAY
-
-  """
-  Only expenses that are on hold
-  """
-  ON_HOLD
-}
-
-enum PayoutMethodType {
-  OTHER
-  PAYPAL
-  BANK_ACCOUNT
-  ACCOUNT_BALANCE
-  CREDIT_CARD
-  STRIPE
-}
-
-"""
-The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
-"""
-scalar JSON
-
-"""
-Defines role of the last comment author
-"""
-enum LastCommentBy {
-  """
-  Expense Submitter
-  """
-  USER
-
-  """
-  Last comment author is not an admin of the expense payee (FromCooperativeId)
-  """
-  NON_FROM_ACCOUNT_ADMIN
-
-  """
-  Fiscal Host Admin
-  """
-  HOST_ADMIN
-
-  """
-  Not a Fiscal Host Admin
-  """
-  NON_HOST_ADMIN
-
-  """
-  Cooperative Admin
-  """
-  COOPERATIVE_ADMIN
-}
-
-input ExpenseActivityFilter {
-  """
-  Activities triggered by this individual
-  """
-  individual: AccountReferenceInput
-
-  """
-  The type(s) of activities to filter by
-  """
-  type: [ActivityType!]
+  publicId: String!
+  legacyId: Int! @deprecated(reason: "2026-02-25: use publicId")
+  activityType: ActivityType
+  webhookUrl: URL
+  account: Account!
 }
 
 enum ActivityType {
@@ -6091,6 +5955,142 @@ enum ActivityType {
 }
 
 """
+A collection of "Expenses"
+"""
+type ExpenseCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [Expense]
+  totalAmount: ExpenseCollectionTotalAmount
+
+  """
+  The accounts that are payees of the expenses in this collection (scoped to the main query arguments), regardless of pagination. Returns a paginated and searchable collection.
+  """
+  payees(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+
+    """
+    Search term to filter by name or slug
+    """
+    searchTerm: String
+  ): AccountCollection!
+}
+
+type ExpenseCollectionTotalAmount {
+  amount(currency: Currency = USD): Amount
+  amountsByCurrency: [Amount]
+}
+
+"""
+Describes the role of the filtered account/host in an expense. Controls which side the account, accounts, and host/hostContext arguments apply to.
+"""
+enum ExpenseDirection {
+  """
+  Submitted: The account is the one who submitted the expense and possibly the beneficiary.
+  """
+  SUBMITTED
+
+  """
+  Received: The account is the one who received the expense and the one who's paying for it.
+  """
+  RECEIVED
+}
+
+"""
+Describes the values allowed to filter expenses, namely all the expense statuses and the special "READY_TO_PAY" value.
+"""
+enum ExpenseStatusFilter {
+  DRAFT
+  UNVERIFIED
+  PENDING
+  INCOMPLETE
+  APPROVED
+  REJECTED
+  PROCESSING
+  ERROR
+  PAID
+  SCHEDULED_FOR_PAYMENT
+  SPAM
+  CANCELED
+  INVITE_DECLINED
+
+  """
+  Only expenses that are ready to be paid (must be approved, have the sufficiant balance and have the tax forms completed)
+  """
+  READY_TO_PAY
+
+  """
+  Only expenses that are on hold
+  """
+  ON_HOLD
+}
+
+enum PayoutMethodType {
+  OTHER
+  PAYPAL
+  BANK_ACCOUNT
+  ACCOUNT_BALANCE
+  CREDIT_CARD
+  STRIPE
+}
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON @specifiedBy(url: "http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf")
+
+"""
+Defines role of the last comment author
+"""
+enum LastCommentBy {
+  """
+  Expense Submitter
+  """
+  USER
+
+  """
+  Last comment author is not an admin of the expense payee (FromCooperativeId)
+  """
+  NON_FROM_ACCOUNT_ADMIN
+
+  """
+  Cooperative Host Admin
+  """
+  HOST_ADMIN
+
+  """
+  Not a Cooperative Host Admin
+  """
+  NON_HOST_ADMIN
+
+  """
+  Cooperative Admin
+  """
+  COOPERATIVE_ADMIN
+}
+
+input ExpenseActivityFilter {
+  """
+  Activities triggered by this individual
+  """
+  individual: AccountReferenceInput
+
+  """
+  The type(s) of activities to filter by
+  """
+  type: [ActivityType!]
+}
+
+"""
 Describes the values allowed to filter expenses KYC statuses, namely all the KYC statuses.
 """
 enum ExpenseKYCStatusFilter {
@@ -6219,11 +6219,19 @@ type HostApplication {
   """
   updatedAt: DateTime!
   status: HostApplicationStatus
+
+  """
+  The application message. Scope: "applications".
+  """
   message: String
+
+  """
+  Application custom data. Unfiltered for admins with scope "applications", allow-listed otherwise.
+  """
   customData: JSON
 
   """
-  Returns the list of comments for this host application, or `null` if user is not allowed to see them
+  Returns the list of comments for this host application, or `null` if user is not allowed to see them. Scope: "applications".
   """
   comments(
     """
@@ -6671,7 +6679,7 @@ type PaymentMethod {
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -6794,7 +6802,7 @@ type Location {
   name: String
 
   """
-  Postal address without country (eg. 12 opensource avenue, 7500 Paris)
+  Postal address without country (eg. 12 cooperative avenue, 7500 Paris)
   """
   address: String
 
@@ -6990,6 +6998,51 @@ type AccountStats {
   Total amount received time series
   """
   totalAmountReceivedTimeSeries(
+    """
+    The start date of the time series
+    """
+    dateFrom: DateTime
+
+    """
+    The end date of the time series
+    """
+    dateTo: DateTime
+
+    """
+    The time unit of the time series (such as MONTH, YEAR, WEEK etc). If no value is provided this is calculated using the dateFrom and dateTo values.
+    """
+    timeUnit: TimeUnit
+
+    """
+    Return the net amount (with payment processor fees removed)
+    """
+    net: Boolean = false
+
+    """
+    Filter by kind
+    """
+    kind: [TransactionKind]
+
+    """
+    Calculate amount for the last x months. Cannot be used with startDate/endDate
+    """
+    periodInMonths: Int
+
+    """
+    Include transactions from children (Projects and Events)
+    """
+    includeChildren: Boolean = false
+
+    """
+    An optional currency. If not provided, will use the cooperative currency.
+    """
+    currency: Currency
+  ): TimeSeriesAmount!
+
+  """
+  Total amount spent time series
+  """
+  totalAmountSpentTimeSeries(
     """
     The start date of the time series
     """
@@ -7492,7 +7545,6 @@ type CooperativeFeatures {
   ALIPAY: CooperativeFeatureStatus
   STRIPE_PAYMENT_INTENT: CooperativeFeatureStatus
   USE_PAYMENT_METHODS: CooperativeFeatureStatus
-  EMIT_GIFT_CARDS: CooperativeFeatureStatus
   EMAIL_NOTIFICATIONS_PANEL: CooperativeFeatureStatus
   VIRTUAL_CARDS: CooperativeFeatureStatus
   REQUEST_VIRTUAL_CARDS: CooperativeFeatureStatus
@@ -7581,6 +7633,11 @@ type Policies {
   Contribution threshold to enforce contributor info. This resolver can be called from the cooperative or the host, when resolved through the cooperative the thresholds are returned in the cooperative currency
   """
   CONTRIBUTOR_INFO_THRESHOLDS: CONTRIBUTOR_INFO_THRESHOLDS
+
+  """
+  Tax form thresholds for US and non-US entities in cents (0 means always collect)
+  """
+  TAX_FORM_THRESHOLDS: TAX_FORM_THRESHOLDS
 }
 
 type EXPENSE_POLICIES {
@@ -7650,6 +7707,23 @@ type CONTRIBUTOR_INFO_THRESHOLDS {
   address: Int
 }
 
+type TAX_FORM_THRESHOLDS {
+  """
+  Threshold in cents for US entities (0 means always collect)
+  """
+  US: Int
+
+  """
+  Threshold in cents for non-US entities (0 means always collect)
+  """
+  NON_US: Int
+
+  """
+  Whether expenses paid through PayPal are included in threshold calculations
+  """
+  includePayPalExpenses: Boolean
+}
+
 type ActivitySubscription {
   """
   Unique identifier for this notification setting
@@ -7700,6 +7774,7 @@ enum ActivityChannel {
   slack
   webhook
   email
+  sms
   twitter
 }
 
@@ -8051,32 +8126,6 @@ type KYCVerificationPermissions {
 }
 
 """
-A collection of webhooks
-"""
-type WebhookCollection implements Collection {
-  offset: Int
-  limit: Int
-  totalCount: Int
-  nodes: [Webhook]
-}
-
-"""
-An webhook attached to an account
-"""
-type Webhook {
-  id: String!
-
-  """
-  The resource public id (ie: not_xxxxxxxx)
-  """
-  publicId: String!
-  legacyId: Int! @deprecated(reason: "2026-02-25: use publicId")
-  activityType: ActivityType
-  webhookUrl: URL
-  account: Account!
-}
-
-"""
 EXPERIMENTAL (this may change or be deleted): Host transaction report
 """
 type HostTransactionReports {
@@ -8154,7 +8203,7 @@ Host metrics related to collected and pending fees/tips.
 """
 type HostMetrics {
   """
-  Amount collected in host fees for given period
+  Amount collected in administration fees for given period
   """
   hostFees: Amount
     @deprecated(
@@ -8194,7 +8243,7 @@ type HostMetrics {
     )
 
   """
-  Amount in host fee shared with the platform
+  Amount in administration fee shared with the platform
   """
   hostFeeShare: Amount
     @deprecated(
@@ -8202,7 +8251,7 @@ type HostMetrics {
     )
 
   """
-  Amount in host fee shared  requiring settlement
+  Amount in administration fee shared requiring settlement
   """
   pendingHostFeeShare: Amount
     @deprecated(
@@ -8210,7 +8259,7 @@ type HostMetrics {
     )
 
   """
-  Amount in host fee shared not requiring settlement
+  Amount in administration fee shared not requiring settlement
   """
   settledHostFeeShare: Amount
     @deprecated(
@@ -8218,7 +8267,7 @@ type HostMetrics {
     )
 
   """
-  Total amount managed on behalf of hosted cooperatives
+  Total amount managed on behalf of managed cooperatives
   """
   totalMoneyManaged: Amount
     @deprecated(
@@ -8226,7 +8275,7 @@ type HostMetrics {
     )
 
   """
-  Host fee sharing percent
+  Administration fee sharing percent
   """
   hostFeeSharePercent: Float
     @deprecated(
@@ -8262,12 +8311,12 @@ type HostMetricsTimeSeries {
     )
 
   """
-  History of the host fees collected
+  History of the administration fees collected
   """
   hostFees: TimeSeriesAmount!
 
   """
-  History of the share of host fees collected owed to BetterLife Inc.
+  History of the share of administration fees collected owed to the platform (OFi Technologies LLC).
   """
   hostFeeShare: TimeSeriesAmountWithSettlement!
 
@@ -8593,19 +8642,19 @@ input HostedCooperativesFinancialActivityMetricsFiltersAllOf {
 """
 Filter a metric dimension that references an Account.
 """
-input MetricsAccountReferenceFilter {
+input MetricsAccountReferenceFilter @oneOf {
   eq: AccountReferenceInput
   in: [AccountReferenceInput!]
   isNull: Boolean
 }
 
-input MetricsStringFilter {
+input MetricsStringFilter @oneOf {
   eq: String
   in: [String!]
   isNull: Boolean
 }
 
-input HostedCooperativesFinancialActivityContributionFrequencyFilter {
+input HostedCooperativesFinancialActivityContributionFrequencyFilter @oneOf {
   eq: HostedCooperativesFinancialActivityContributionFrequency
   in: [HostedCooperativesFinancialActivityContributionFrequency!]
   isNull: Boolean
@@ -9044,19 +9093,19 @@ input HostedCooperativesTransactionSizesMetricsFiltersAllOf {
   hostCurrency: MetricsStringFilter
 }
 
-input HostedCooperativesTransactionSizesKindClassFilter {
+input HostedCooperativesTransactionSizesKindClassFilter @oneOf {
   eq: HostedCooperativesTransactionSizesKindClass
   in: [HostedCooperativesTransactionSizesKindClass!]
   isNull: Boolean
 }
 
-input HostedCooperativesTransactionSizesContributionFrequencyFilter {
+input HostedCooperativesTransactionSizesContributionFrequencyFilter @oneOf {
   eq: HostedCooperativesTransactionSizesContributionFrequency
   in: [HostedCooperativesTransactionSizesContributionFrequency!]
   isNull: Boolean
 }
 
-input HostedCooperativesTransactionSizesAmountBandFilter {
+input HostedCooperativesTransactionSizesAmountBandFilter @oneOf {
   eq: HostedCooperativesTransactionSizesAmountBand
   in: [HostedCooperativesTransactionSizesAmountBand!]
   isNull: Boolean
@@ -9216,7 +9265,7 @@ scalar NonEmptyString
 """
 The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
 """
-scalar JSONObject
+scalar JSONObject @specifiedBy(url: "http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf")
 
 """
 A manual payment provider configured by a host for contributors to use
@@ -10531,6 +10580,16 @@ type Bot implements Account {
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -10575,7 +10634,7 @@ type Bot implements Account {
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -10715,7 +10774,7 @@ type Bot implements Account {
     searchTerm: String
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -10866,7 +10925,7 @@ type Bot implements Account {
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -11096,7 +11155,7 @@ type Bot implements Account {
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -11105,6 +11164,17 @@ type Bot implements Account {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     direction: ExpenseDirection
 
@@ -11466,7 +11536,7 @@ type Bot implements Account {
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -11550,23 +11620,16 @@ type Bot implements Account {
     """
     accounts: [AccountReferenceInput!]
   ): KYCVerificationCollection!
-  webhooks(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): WebhookCollection!
 }
 
 """
-This represents a Cooperative account
+This represents a registered Cooperative account
 """
-type Cooperative implements Account & AccountWithHost & AccountWithContributions & AccountWithPlatformSubscription {
+type Cooperative implements Account &
+  AccountWithHost &
+  AccountWithContributions &
+  AccountWithPlatformSubscription &
+  AccountWithMoneyManagement {
   id: String!
   legacyId: Int!
 
@@ -11590,6 +11653,16 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -11634,7 +11707,7 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -11774,7 +11847,7 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
     searchTerm: String
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -11925,7 +11998,7 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -12155,7 +12228,7 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -12164,6 +12237,17 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     direction: ExpenseDirection
 
@@ -12423,11 +12507,6 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
     """
     offset: Int! = 0
   ): OAuthApplicationCollection
-
-  """
-  The address associated to this account. This field is always public for cooperatives and events.
-  """
-  location: Location
   categories: [String]!
   stats: AccountStats
 
@@ -12525,7 +12604,7 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -12609,83 +12688,6 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
     """
     accounts: [AccountReferenceInput!]
   ): KYCVerificationCollection!
-  webhooks(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): WebhookCollection!
-
-  """
-  Returns the Fiscal Host
-  """
-  host: Host
-
-  """
-  Describe how the host charges the cooperative
-  """
-  hostFeesStructure: HostFeeStructure
-
-  """
-  Fees percentage that the host takes for this cooperative
-  """
-  hostFeePercent(paymentMethodService: PaymentMethodService, paymentMethodType: PaymentMethodType): Float
-
-  """
-  Returns the Fiscal Host application
-  """
-  hostApplication: HostApplication
-
-  """
-  How much platform fees are charged for this account
-  """
-  platformFeePercent: Float!
-
-  """
-  Date of approval by the Fiscal Host.
-  """
-  approvedAt: DateTime
-
-  """
-  Date when the cooperative was last unfrozen by current Fiscal Host
-  """
-  unfrozenAt: DateTime
-
-  """
-  Returns whether it's approved by the Fiscal Host
-  """
-  isApproved: Boolean!
-
-  """
-  Returns agreements this account has with its host, or null if not enough permissions.
-  """
-  hostAgreements(
-    """
-    The number of results to fetch (default 30, max 1000)
-    """
-    limit: Int! = 30
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): AgreementCollection
-  summary(
-    """
-    Calculate amount after this date
-    """
-    dateFrom: DateTime
-
-    """
-    Calculate amount before this date
-    """
-    dateTo: DateTime
-  ): HostedAccountSummary
 
   """
   Number of unique financial contributors.
@@ -12753,6 +12755,11 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
   ): AccountCollection!
 
   """
+  How much platform fees are charged for this account
+  """
+  platformFeePercent: Float!
+
+  """
   Returns true if a custom contribution to BetterLife can be submitted for contributions made to this account
   """
   platformContributionAvailable: Boolean!
@@ -12773,15 +12780,309 @@ type Cooperative implements Account & AccountWithHost & AccountWithContributions
   """
   platformSubscription: PlatformSubscription
   platformBilling(billingPeriod: PlatformBillingPeriodInput): PlatformBilling
-  legacyPlan: HostPlan!
-}
 
-"""
-An account that can be hosted by a Host
-"""
-interface AccountWithHost {
   """
-  Returns the Fiscal Host
+  Returns whether the account has money management activated.
+  """
+  hasMoneyManagement: Boolean!
+
+  """
+  Returns whether the account has hosting activated.
+  """
+  hasHosting: Boolean!
+
+  """
+  Returns a list of vendors that works with this host
+  """
+  vendors(
+    """
+    The number of results to fetch (default 100, max 1000)
+    """
+    limit: Int! = 100
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+
+    """
+    Rank vendors based on their relationship with this account
+    """
+    forAccount: AccountReferenceInput
+
+    """
+    Only return vendors that can be used with the given accounts
+    """
+    canBeUsedWithAccounts: [AccountReferenceInput]
+    visibleToAccounts: [AccountReferenceInput] @deprecated(reason: "Use canBeUsedWithAccounts instead.")
+
+    """
+    Filter on archived vendors
+    """
+    isArchived: Boolean
+
+    """
+    Search vendors related to this term based on name, description, tags, slug, and location
+    """
+    searchTerm: String
+
+    """
+    Only return accounts that contributed within this amount range
+    """
+    totalContributed: AmountRangeInput
+
+    """
+    Only return accounts that expended within this amount range
+    """
+    totalExpended: AmountRangeInput
+
+    """
+    Order of the results
+    """
+    orderBy: OrderByInput
+  ): VendorCollection!
+
+  """
+  Returns a list of organizations that only transacted with this host and all its admins are also admins of this host.
+  """
+  potentialVendors(
+    """
+    The number of results to fetch (default 100, max 1000)
+    """
+    limit: Int! = 100
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): AccountCollection!
+
+  """
+  Returns a list of transactions imports for this host
+  """
+  transactionsImports(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+
+    """
+    Filter by status of transactions import
+    """
+    status: TransactionsImportStatus
+
+    """
+    The order of results
+    """
+    orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: DESC }
+
+    """
+    Filter by type of transactions import
+    """
+    type: [TransactionsImportType]
+  ): TransactionsImportsCollection!
+
+  """
+  Returns a list of transactions imports sources for this host
+  """
+  transactionsImportsSources(
+    """
+    Filter by type of transactions import
+    """
+    type: [TransactionsImportType]
+  ): [NonEmptyString]!
+  offPlatformTransactions(
+    """
+    The number of results to fetch (default 100, max 1000)
+    """
+    limit: Int! = 100
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+
+    """
+    Filter rows by status
+    """
+    status: TransactionsImportRowStatus
+
+    """
+    Search by text
+    """
+    searchTerm: String
+
+    """
+    Filter rows by plaid account id
+    """
+    accountId: [NonEmptyString]
+
+    """
+    The transactions import id(s)
+    """
+    importId: [NonEmptyString!]
+
+    """
+    Filter rows by import type
+    """
+    importType: [TransactionsImportType!]
+
+    """
+    The order of results
+    """
+    orderBy: TransactionsImportRowOrderInput! = { field: DATE, direction: DESC }
+  ): TransactionsImportRowCollection!
+
+  """
+  Returns stats for off platform transactions
+  """
+  offPlatformTransactionsStats: TransactionsImportStats!
+
+  """
+  Returns the legal documents required by this host
+  """
+  requiredLegalDocuments: [LegalDocumentType!]!
+
+  """
+  Returns whether the host has any Stripe disputed orders
+  """
+  hasDisputedOrders: Boolean
+
+  """
+  Returns whether the host has any Stripe in review orders
+  """
+  hasInReviewOrders: Boolean
+
+  """
+  Returns whether the host allows adding funds from all accounts
+  """
+  allowAddFundsFromAllAccounts: Boolean!
+  contributionStats(
+    """
+    A collection of accounts for which the contribution stats should be returned.
+    """
+    account: [AccountReferenceInput!]
+
+    """
+    Calculate contribution statistics beginning from this date.
+    """
+    dateFrom: DateTime
+
+    """
+    Calculate contribution statistics until this date.
+    """
+    dateTo: DateTime
+
+    """
+    The time unit of the time series
+    """
+    timeUnit: TimeUnit
+  ): ContributionStats!
+  expenseStats(
+    """
+    A collection of accounts for which the expense stats should be returned.
+    """
+    account: [AccountReferenceInput!]
+
+    """
+    Calculate expense statistics beginning from this date.
+    """
+    dateFrom: DateTime
+
+    """
+    Calculate expense statistics until this date.
+    """
+    dateTo: DateTime
+
+    """
+    The time unit of the time series (such as MONTH, YEAR, WEEK etc). If no value is provided this is calculated using the dateFrom and dateTo values.
+    """
+    timeUnit: TimeUnit
+  ): ExpenseStats!
+
+  """
+  The list of payment methods (Stripe, Paypal, manual bank transfer, etc ...) the Host can accept for its Cooperatives
+  """
+  supportedPaymentMethods: [PaymentMethodLegacyType]
+
+  """
+  Manual payment providers configured for this host
+  """
+  manualPaymentProviders(
+    """
+    Filter by provider type
+    """
+    type: ManualPaymentProviderType
+
+    """
+    Whether to include archived providers
+    """
+    includeArchived: Boolean! = false
+  ): [ManualPaymentProvider!]!
+
+  """
+  If the host supports PayPal, this will contain the client ID to use in the frontend
+  """
+  paypalClientId: String
+
+  """
+  The list of payout methods this Host accepts for its expenses
+  """
+  supportedPayoutMethods: [PayoutMethodType]
+
+  """
+  Stripe connected account
+  """
+  stripe: StripeConnectedAccount
+
+  """
+  List of accounting categories for this host
+  """
+  accountingCategories(
+    """
+    Filter accounting categories by kind
+    """
+    kind: [AccountingCategoryKind!]
+
+    """
+    Filter by accounting category applicable to this account
+    """
+    account: AccountReferenceInput
+  ): AccountingCategoryCollection!
+
+  """
+  Suggested balance/clearing accounting categories for a context: the rail the money moved through, then the bank accounts assigned to the account. Only computed for host admins and accountants.
+  """
+  suggestedBalanceAccountingCategories(
+    """
+    Suggest from the bank accounts assigned to this account
+    """
+    account: AccountReferenceInput
+
+    """
+    Suggest from the payment rail of this order
+    """
+    order: OrderReferenceInput
+
+    """
+    Suggest from the payout rail of this expense
+    """
+    expense: ExpenseReferenceInput
+  ): [AccountingCategory!]!
+  contributionAccountingCategoryRules: [ContributionAccountingCategoryRule!]
+
+  """
+  The address associated to this account. This field is always public for cooperatives and events.
+  """
+  location: Location
+
+  """
+  Returns the Cooperative Host
   """
   host: Host
 
@@ -12796,7 +13097,73 @@ interface AccountWithHost {
   hostFeePercent(paymentMethodService: PaymentMethodService, paymentMethodType: PaymentMethodType): Float
 
   """
-  Returns the Fiscal Host application
+  Returns the Cooperative Host application
+  """
+  hostApplication: HostApplication
+
+  """
+  Date of approval by the Cooperative Host.
+  """
+  approvedAt: DateTime
+
+  """
+  Date when the cooperative was last unfrozen by current Cooperative Host
+  """
+  unfrozenAt: DateTime
+
+  """
+  Returns whether it's approved by the Cooperative Host
+  """
+  isApproved: Boolean!
+
+  """
+  Returns agreements this account has with its host, or null if not enough permissions.
+  """
+  hostAgreements(
+    """
+    The number of results to fetch (default 30, max 1000)
+    """
+    limit: Int! = 30
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): AgreementCollection
+  summary(
+    """
+    Calculate amount after this date
+    """
+    dateFrom: DateTime
+
+    """
+    Calculate amount before this date
+    """
+    dateTo: DateTime
+  ): HostedAccountSummary
+}
+
+"""
+An account that can be hosted by a Host
+"""
+interface AccountWithHost {
+  """
+  Returns the Cooperative Host
+  """
+  host: Host
+
+  """
+  Describe how the host charges the cooperative
+  """
+  hostFeesStructure: HostFeeStructure
+
+  """
+  Fees percentage that the host takes for this cooperative
+  """
+  hostFeePercent(paymentMethodService: PaymentMethodService, paymentMethodType: PaymentMethodType): Float
+
+  """
+  Returns the Cooperative Host application
   """
   hostApplication: HostApplication
 
@@ -12806,17 +13173,17 @@ interface AccountWithHost {
   platformFeePercent: Float
 
   """
-  Date of approval by the Fiscal Host.
+  Date of approval by the Cooperative Host.
   """
   approvedAt: DateTime
 
   """
-  Date when the cooperative was last unfrozen by current Fiscal Host
+  Date when the cooperative was last unfrozen by current Cooperative Host
   """
   unfrozenAt: DateTime
 
   """
-  Returns whether it's approved by the Fiscal Host
+  Returns whether it's approved by the Cooperative Host
   """
   isApproved: Boolean!
 
@@ -12853,7 +13220,7 @@ interface AccountWithHost {
 }
 
 """
-Return a summary of transaction info about a given account within the context of its current fiscal host
+Return a summary of transaction info about a given account within the context of its current Cooperative Host
 """
 type HostedAccountSummary {
   expenseCount: Int
@@ -12896,6 +13263,21 @@ The period over which the average is calculated
 enum AveragePeriod {
   YEAR
   MONTH
+}
+
+"""
+An account that supports money management and cooperative hosting capabilities
+"""
+interface AccountWithMoneyManagement {
+  """
+  Returns whether the account has money management activated.
+  """
+  hasMoneyManagement: Boolean!
+
+  """
+  Returns whether the account has hosting activated.
+  """
+  hasHosting: Boolean!
 }
 
 """
@@ -13239,6 +13621,16 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -13283,7 +13675,7 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -13423,7 +13815,7 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     searchTerm: String
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -13574,7 +13966,7 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -13804,7 +14196,7 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -13813,6 +14205,17 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     direction: ExpenseDirection
 
@@ -14174,7 +14577,7 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -14258,20 +14661,9 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     """
     accounts: [AccountReferenceInput!]
   ): KYCVerificationCollection!
-  webhooks(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): WebhookCollection!
 
   """
-  Returns the Fiscal Host
+  Returns the Cooperative Host
   """
   host: Host
 
@@ -14286,7 +14678,7 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   hostFeePercent(paymentMethodService: PaymentMethodService, paymentMethodType: PaymentMethodType): Float
 
   """
-  Returns the Fiscal Host application
+  Returns the Cooperative Host application
   """
   hostApplication: HostApplication
 
@@ -14296,17 +14688,17 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   platformFeePercent: Float!
 
   """
-  Date of approval by the Fiscal Host.
+  Date of approval by the Cooperative Host.
   """
   approvedAt: DateTime
 
   """
-  Date when the cooperative was last unfrozen by current Fiscal Host
+  Date when the cooperative was last unfrozen by current Cooperative Host
   """
   unfrozenAt: DateTime
 
   """
-  Returns whether it's approved by the Fiscal Host
+  Returns whether it's approved by the Cooperative Host
   """
   isApproved: Boolean!
 
@@ -14597,6 +14989,16 @@ type Individual implements Account {
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -14641,7 +15043,7 @@ type Individual implements Account {
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -14781,7 +15183,7 @@ type Individual implements Account {
     searchTerm: String
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -14932,7 +15334,7 @@ type Individual implements Account {
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -15162,7 +15564,7 @@ type Individual implements Account {
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -15171,6 +15573,17 @@ type Individual implements Account {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     direction: ExpenseDirection
 
@@ -15530,7 +15943,7 @@ type Individual implements Account {
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -15614,17 +16027,6 @@ type Individual implements Account {
     """
     accounts: [AccountReferenceInput!]
   ): KYCVerificationCollection!
-  webhooks(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): WebhookCollection!
 
   """
   Company slugs the user is part of.
@@ -15957,7 +16359,10 @@ type MemberOf {
 """
 This represents an Organization account
 """
-type Organization implements Account & AccountWithContributions & AccountWithPlatformSubscription {
+type Organization implements Account &
+  AccountWithContributions &
+  AccountWithPlatformSubscription &
+  AccountWithMoneyManagement {
   id: String!
   legacyId: Int!
 
@@ -15981,6 +16386,16 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -16025,7 +16440,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -16165,7 +16580,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     searchTerm: String
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -16316,7 +16731,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -16546,7 +16961,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -16555,6 +16970,17 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     direction: ExpenseDirection
 
@@ -16914,7 +17340,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -16998,17 +17424,6 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     """
     accounts: [AccountReferenceInput!]
   ): KYCVerificationCollection!
-  webhooks(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): WebhookCollection!
 
   """
   Number of unique financial contributors.
@@ -17101,7 +17516,6 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   """
   platformSubscription: PlatformSubscription
   platformBilling(billingPeriod: PlatformBillingPeriodInput): PlatformBilling
-  legacyPlan: HostPlan!
   email: String @deprecated(reason: "2022-07-18: This field is deprecated and will return null")
 
   """
@@ -17416,7 +17830,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
 }
 
 """
-This represents a Platform account: a per-host account (a hosted child of the fiscal host) that holds platform tips collected on behalf of the BetterLife platform.
+This represents a Platform account: a managed child of the Cooperative Host that holds platform tips collected on behalf of the BetterLife platform.
 """
 type Platform implements Account & AccountWithHost & AccountWithParent {
   id: String!
@@ -17442,6 +17856,16 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -17486,7 +17910,7 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -17626,7 +18050,7 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
     searchTerm: String
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -17777,7 +18201,7 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -18007,7 +18431,7 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -18016,6 +18440,17 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     direction: ExpenseDirection
 
@@ -18377,7 +18812,7 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -18461,20 +18896,9 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
     """
     accounts: [AccountReferenceInput!]
   ): KYCVerificationCollection!
-  webhooks(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): WebhookCollection!
 
   """
-  Returns the Fiscal Host
+  Returns the Cooperative Host
   """
   host: Host
 
@@ -18489,7 +18913,7 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   hostFeePercent(paymentMethodService: PaymentMethodService, paymentMethodType: PaymentMethodType): Float
 
   """
-  Returns the Fiscal Host application
+  Returns the Cooperative Host application
   """
   hostApplication: HostApplication
 
@@ -18499,17 +18923,17 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   platformFeePercent: Float
 
   """
-  Date of approval by the Fiscal Host.
+  Date of approval by the Cooperative Host.
   """
   approvedAt: DateTime
 
   """
-  Date when the cooperative was last unfrozen by current Fiscal Host
+  Date when the cooperative was last unfrozen by current Cooperative Host
   """
   unfrozenAt: DateTime
 
   """
-  Returns whether it's approved by the Fiscal Host
+  Returns whether it's approved by the Cooperative Host
   """
   isApproved: Boolean!
 
@@ -18577,9 +19001,9 @@ type TransferWise {
   ): [JSONObject]
 
   """
-  Transferwise balances. Returns null if Transferwise account is not connected.
+  Transferwise balances. Returns null if Transferwise account is not connected or if the user is not an admin of the account.
   """
-  balances: [Amount]
+  balances: [Amount!]
   amountBatched: Amount
 }
 
@@ -18610,6 +19034,16 @@ type Vendor implements Account & AccountWithContributions {
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -18654,7 +19088,7 @@ type Vendor implements Account & AccountWithContributions {
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -18794,7 +19228,7 @@ type Vendor implements Account & AccountWithContributions {
     searchTerm: String
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -18945,7 +19379,7 @@ type Vendor implements Account & AccountWithContributions {
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -19175,7 +19609,7 @@ type Vendor implements Account & AccountWithContributions {
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -19184,6 +19618,17 @@ type Vendor implements Account & AccountWithContributions {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     direction: ExpenseDirection
 
@@ -19545,7 +19990,7 @@ type Vendor implements Account & AccountWithContributions {
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -19629,17 +20074,6 @@ type Vendor implements Account & AccountWithContributions {
     """
     accounts: [AccountReferenceInput!]
   ): KYCVerificationCollection!
-  webhooks(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): WebhookCollection!
 
   """
   Number of unique financial contributors.
@@ -19973,7 +20407,7 @@ type Query {
     type: [AccountType]
 
     """
-    Only return Fiscal Hosts accounts if true
+    Only return Cooperative Host accounts if true
     """
     isHost: Boolean
 
@@ -20001,11 +20435,6 @@ type Query {
     Filter by the balance of the account and its children accounts (events and projects)
     """
     consolidatedBalance: AmountRangeInput
-
-    """
-    Filter by the plan slug of the account
-    """
-    plan: [String]
 
     """
     Filter accounts that are subscribers to the platform
@@ -20778,7 +21207,7 @@ type Query {
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -20840,12 +21269,17 @@ type Query {
     searchTerm: String!
 
     """
-    Limit the scope of the search to this account and its children
+    The backend to use for this search
+    """
+    backend: SearchBackend! = OPENSEARCH
+
+    """
+    Limit the scope of the search to this account and its children. When used with `host`, results must match both.
     """
     account: AccountReferenceInput
 
     """
-    Limit the scope of the search to this host and its hosted accounts
+    Limit the scope of the search to this host and its hosted accounts. When used with `account`, results must match both.
     """
     host: AccountReferenceInput
 
@@ -21040,7 +21474,7 @@ type Query {
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -21245,6 +21679,10 @@ type Query {
     status: [VirtualCardRequestStatus]
     cooperative: [AccountReferenceInput]
   ): VirtualCardRequestCollection!
+
+  """
+  Fetch a host application. Scope: "applications".
+  """
   hostApplication(hostApplication: HostApplicationReferenceInput): HostApplication
 
   """
@@ -21299,7 +21737,7 @@ type Query {
     host: AccountReferenceInput
 
     """
-    When `host` is provided, select whether to include ALL payment intents, only those involving the host organization internal accounts (INTERNAL) or only those involving hosted cooperatives (HOSTED)
+    When `host` is provided, select whether to include ALL payment intents, only those involving the Cooperative Host internal accounts (INTERNAL) or only those involving Managed Cooperatives (HOSTED)
     """
     hostContext: HostContext
 
@@ -22965,6 +23403,16 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -23009,7 +23457,7 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -23149,7 +23597,7 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     searchTerm: String
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -23300,7 +23748,7 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -23530,7 +23978,7 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -23539,6 +23987,17 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     direction: ExpenseDirection
 
@@ -23900,7 +24359,7 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -23984,20 +24443,9 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     """
     accounts: [AccountReferenceInput!]
   ): KYCVerificationCollection!
-  webhooks(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): WebhookCollection!
 
   """
-  Returns the Fiscal Host
+  Returns the Cooperative Host
   """
   host: Host
 
@@ -24012,7 +24460,7 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   hostFeePercent(paymentMethodService: PaymentMethodService, paymentMethodType: PaymentMethodType): Float
 
   """
-  Returns the Fiscal Host application
+  Returns the Cooperative Host application
   """
   hostApplication: HostApplication
 
@@ -24022,17 +24470,17 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   platformFeePercent: Float!
 
   """
-  Date of approval by the Fiscal Host.
+  Date of approval by the Cooperative Host.
   """
   approvedAt: DateTime
 
   """
-  Date when the cooperative was last unfrozen by current Fiscal Host
+  Date when the cooperative was last unfrozen by current Cooperative Host
   """
   unfrozenAt: DateTime
 
   """
-  Returns whether it's approved by the Fiscal Host
+  Returns whether it's approved by the Cooperative Host
   """
   isApproved: Boolean!
 
@@ -24181,6 +24629,16 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   Private, legal name. Used for expense receipts, taxes, etc. Scope: "account".
   """
   legalName: String
+
+  """
+  Whether the account is a US person or entity. Scope: "account".
+  """
+  isUSEntity: Boolean
+
+  """
+  The country the account is taxable in (residence for individuals, incorporation for organizations), set from the US tax form (W-9 / W-8BEN / W-8BEN-E) submitted by the account. Scope: "account".
+  """
+  taxableCountry: String
   description: String
   longDescription: String
   tags: [String]
@@ -24225,7 +24683,7 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   updatedAt: DateTime
 
   """
-  Date of unhosting by a given Fiscal Host.
+  Date of unhosting by a given Cooperative Host.
   """
   unhostedAt(
     """
@@ -24365,7 +24823,7 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     searchTerm: String
 
     """
-    Filters on the Host fees structure applied to this account
+    Filters on the Administration fee structure applied to this account
     """
     hostFeesStructure: HostFeeStructure
 
@@ -24516,7 +24974,7 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     manualPaymentProvider: [ManualPaymentProviderReferenceInput!]
 
     """
-    Used when filtering with the `host` argument to determine whether to include transactions on the fiscal host account (and children)
+    Used when filtering with the `host` argument to determine whether to include transactions on the Cooperative Host account (and children)
     """
     includeHost: Boolean! = true
 
@@ -24746,7 +25204,7 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     host: AccountReferenceInput
 
     """
-    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For fiscal hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
+    Filter orders by whether the opposite account is INTERNAL or EXTERNAL. For Cooperative Hosts, internal means within the same host. For regular accounts, internal means within the account and its children. When combined with `filter` (INCOMING/OUTGOING), the opposite account is the other side of the order.
     """
     oppositeAccountScope: OppositeAccountScope
 
@@ -24755,6 +25213,17 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+  webhooks(
+    """
+    The number of results to fetch (default 10, max 1000)
+    """
+    limit: Int! = 10
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+  ): WebhookCollection!
   expenses(
     direction: ExpenseDirection
 
@@ -25116,7 +25585,7 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   permissions: AccountPermissions!
 
   """
-  Host application requests. Scope: "host".
+  Host application requests. Scope: "applications".
   """
   hostApplicationRequests(
     """
@@ -25200,20 +25669,9 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     """
     accounts: [AccountReferenceInput!]
   ): KYCVerificationCollection!
-  webhooks(
-    """
-    The number of results to fetch (default 10, max 1000)
-    """
-    limit: Int! = 10
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-  ): WebhookCollection!
 
   """
-  Returns the Fiscal Host
+  Returns the Cooperative Host
   """
   host: Host
 
@@ -25228,7 +25686,7 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   hostFeePercent(paymentMethodService: PaymentMethodService, paymentMethodType: PaymentMethodType): Float
 
   """
-  Returns the Fiscal Host application
+  Returns the Cooperative Host application
   """
   hostApplication: HostApplication
 
@@ -25238,17 +25696,17 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   platformFeePercent: Float!
 
   """
-  Date of approval by the Fiscal Host.
+  Date of approval by the Cooperative Host.
   """
   approvedAt: DateTime
 
   """
-  Date when the cooperative was last unfrozen by current Fiscal Host
+  Date when the cooperative was last unfrozen by current Cooperative Host
   """
   unfrozenAt: DateTime
 
   """
-  Returns whether it's approved by the Fiscal Host
+  Returns whether it's approved by the Cooperative Host
   """
   isApproved: Boolean!
 
@@ -25514,7 +25972,21 @@ type SearchResults {
 
 type SearchResultsAccounts {
   collection: AccountCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25522,9 +25994,38 @@ type SearchResultsAccounts {
   highlights: JSONObject
 }
 
+"""
+The score of a search result
+"""
+type SearchResultScore {
+  """
+  The GraphQL ID of the result (same as the node ID)
+  """
+  id: String!
+
+  """
+  Relevance score. With the PostgreSQL backend, scores are comparable across entity types: band * 1000 (5: exact identifier, 4: exact name/title, 3: all words, 2: account name prefix, 1: account name typo) + 500 for accounts + a bonus below 500.
+  """
+  score: Float!
+}
+
 type SearchResultsComments {
   collection: CommentCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25534,7 +26035,21 @@ type SearchResultsComments {
 
 type SearchResultsExpenses {
   collection: ExpenseCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25544,7 +26059,21 @@ type SearchResultsExpenses {
 
 type SearchResultsHostApplications {
   collection: HostApplicationCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25554,7 +26083,21 @@ type SearchResultsHostApplications {
 
 type SearchResultsOrders {
   collection: OrderCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25564,7 +26107,21 @@ type SearchResultsOrders {
 
 type SearchResultsTiers {
   collection: TierCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25574,7 +26131,21 @@ type SearchResultsTiers {
 
 type SearchResultsTransactions {
   collection: TransactionCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25584,12 +26155,41 @@ type SearchResultsTransactions {
 
 type SearchResultsUpdates {
   collection: UpdateCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
   """
   highlights: JSONObject
+}
+
+"""
+The backend used to run a search
+"""
+enum SearchBackend {
+  """
+  OpenSearch cluster (default)
+  """
+  OPENSEARCH
+
+  """
+  [Preview] PostgreSQL: exact totals and numbered pages (up to 50 results per page and offset 5000), search terms up to 200 characters and 12 words.
+  """
+  POSTGRES
 }
 
 input TransactionReferenceInput {
@@ -25693,7 +26293,7 @@ type PaymentIntent {
   """
   amountSent(
     """
-    When true, includes payment processor fees, host fees, platform fees, and taxes recorded on linked transactions
+    When true, includes payment processor fees, administration fees, platform fees, and taxes recorded on linked transactions
     """
     net: Boolean! = false
 
@@ -25708,7 +26308,7 @@ type PaymentIntent {
   """
   amountReceived(
     """
-    When true, includes payment processor fees, host fees, platform fees, and taxes recorded on linked transactions
+    When true, includes payment processor fees, administration fees, platform fees, and taxes recorded on linked transactions
     """
     net: Boolean! = false
 
@@ -25835,6 +26435,21 @@ type Mutation {
     Marks the cooperative as approved directly. Only available in test/CI environments.
     """
     skipApprovalTestOnly: Boolean = false
+
+    """
+    Existing Nkaise company ID to provision this cooperative from.
+    """
+    nkaiseCompanyId: String
+
+    """
+    If true, the cooperative will be created with Money Management activated, allowing it to manage its own funds directly. Defaults to true when no host is provided.
+    """
+    hasMoneyManagement: Boolean
+
+    """
+    If true, the cooperative will be created with Hosting activated, allowing it to host member cooperatives and funds. Defaults to false.
+    """
+    hasHosting: Boolean = false
   ): Cooperative
 
   """
@@ -25957,7 +26572,7 @@ type Mutation {
     account: AccountReferenceInput!
 
     """
-    The host fee percent to apply to this account
+    The administration fee percent to apply to this account
     """
     hostFeePercent: Float!
 
@@ -25999,7 +26614,7 @@ type Mutation {
   ): Account!
 
   """
-  Create WebAuthn public key registration request options
+  Create WebAuthn public key registration request options. Session only (OAuth/Personal tokens are not allowed).
   """
   createWebAuthnRegistrationOptions(
     """
@@ -26009,7 +26624,7 @@ type Mutation {
   ): JSON!
 
   """
-  Add 2FA to the Individual if it does not have it. Scope: "account".
+  Add 2FA to the Individual if it does not have it. Session only (OAuth/Personal tokens are not allowed).
   """
   addTwoFactorAuthTokenToIndividual(
     """
@@ -26029,7 +26644,7 @@ type Mutation {
   ): AddTwoFactorAuthTokenToIndividualResponse!
 
   """
-  Remove 2FA from the Individual if it has been enabled. Scope: "account".
+  Remove 2FA from the Individual if it has been enabled. Session only (OAuth/Personal tokens are not allowed).
   """
   removeTwoFactorAuthTokenFromIndividual(
     """
@@ -26055,7 +26670,7 @@ type Mutation {
   ): Individual!
 
   """
-  Edit 2FA method
+  Edit 2FA method. Session only (OAuth/Personal tokens are not allowed).
   """
   editTwoFactorAuthenticationMethod(
     """
@@ -26095,6 +26710,26 @@ type Mutation {
   ): Account!
 
   """
+  Archive an account and its children: unhosts it, cancels its active contributions and its unprocessed expenses. Scope: "account".
+  """
+  archiveAccount(
+    """
+    Reference to the Account to be archived.
+    """
+    account: AccountReferenceInput!
+  ): Account!
+
+  """
+  Unarchive an account. Scope: "account".
+  """
+  unarchiveAccount(
+    """
+    Reference to the Account to be unarchived.
+    """
+    account: AccountReferenceInput!
+  ): Account!
+
+  """
   Adds or removes a policy on a given account. Scope: "account".
   """
   deleteAccount(
@@ -26121,7 +26756,7 @@ type Mutation {
   ): SendMessageResult
 
   """
-  Regenerate two factor authentication recovery codes
+  Regenerate two factor authentication recovery codes. Session only (OAuth/Personal tokens are not allowed).
   """
   regenerateRecoveryCodes: [String!]
 
@@ -26205,7 +26840,7 @@ type Mutation {
     paymentProcessorFee: AmountInput
 
     """
-    The host fee percent to apply to the order, as a float between 0 and 100
+    The administration fee percent to apply to the order, as a float between 0 and 100
     """
     hostFeePercent: Float
 
@@ -26285,7 +26920,7 @@ type Mutation {
     paymentProcessorFee: AmountInput
 
     """
-    The host fee percent to apply to the order, as a float between 0 and 100
+    The administration fee percent to apply to the order, as a float between 0 and 100
     """
     hostFeePercent: Float
 
@@ -26794,7 +27429,7 @@ type Mutation {
   createIncognitoProfile: Individual!
 
   """
-  Set password to Individual. Scope: "account". 2FA.
+  Set password to Individual. Session only (OAuth/Personal tokens are not allowed). 2FA.
   """
   setPassword(
     """
@@ -27277,6 +27912,11 @@ type Mutation {
     If true, the orders will be moved to the incognito account of "fromAccount"
     """
     makeIncognito: Boolean
+
+    """
+    Bypass the tier amount validation when moving orders to a tier that does not match their amount (root only, for data repair)
+    """
+    force: Boolean
   ): [Order]!
 
   """
@@ -27346,10 +27986,35 @@ type Mutation {
     If true, the organization will be created with Hosting activated, allowing the organization to host Cooperatives and Funds. Defaults to false.
     """
     hasHosting: Boolean = false
+
+    """
+    Existing Nkaise company ID to provision this organization from.
+    """
+    nkaiseCompanyId: String
   ): Organization
 
   """
-  Convert an account to an Organization. Scope: "account".
+  Edit Money Management and Hosting capabilities for a Cooperative or Organization. Scope: "account".
+  """
+  editAccountMoneyManagementAndHosting(
+    """
+    Cooperative or Organization to edit capabilities for.
+    """
+    account: AccountReferenceInput!
+
+    """
+    Should the account have money management capabilities
+    """
+    hasMoneyManagement: Boolean
+
+    """
+    Should the account have hosting capabilities
+    """
+    hasHosting: Boolean
+  ): Account!
+
+  """
+  Edit Money Management and Hosting capabilities for an Organization. Scope: "account".
   """
   editOrganizationMoneyManagementAndHosting(
     """
@@ -27366,7 +28031,7 @@ type Mutation {
     Should the Organization have hosting capabilities
     """
     hasHosting: Boolean
-  ): Organization!
+  ): Organization! @deprecated(reason: "2026-11-17: Use editAccountMoneyManagementAndHosting instead.")
 
   """
   Convert an Organization to a Cooperative. Scope: "account".
@@ -27707,7 +28372,7 @@ type Mutation {
   ): Account!
 
   """
-  [Root only] Merge two accounts, returns the result account
+  [Root only] Merge two accounts, returns the result account. Both accounts must have the same type, except PROJECT accounts that can be merged into a COOPERATIVE hosted by the same host.
   """
   mergeAccounts(
     """
@@ -28381,11 +29046,6 @@ type Mutation {
   ): Account!
 
   """
-  Send In-App Survey response
-  """
-  sendSurveyResponse(surveyKey: String!, responseId: String!, score: Int!, text: String, okToContact: Boolean): Boolean
-
-  """
   Requests an account to be verified using a KYC provider
   """
   requestKYCVerification(
@@ -28435,8 +29095,12 @@ type Mutation {
 
 input CooperativeCreateInput {
   name: String!
+  legalName: String
   slug: String!
   description: String!
+  countryISO: CountryISO
+  currency: Currency
+  website: String
   tags: [String]
   location: LocationInput
   githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
@@ -28464,7 +29128,7 @@ input LocationInput {
   name: String
 
   """
-  Postal address without country (eg. 12 opensource avenue, 7500 Paris)
+  Postal address without country (eg. 12 cooperative avenue, 7500 Paris)
   """
   address: String
 
@@ -28650,6 +29314,11 @@ input AccountUpdateInput {
   id: String!
   name: String
   legalName: String
+
+  """
+  Whether the account is a US person or entity.
+  """
+  isUSEntity: Boolean
   slug: String
   description: String
   image: URL
@@ -28661,7 +29330,7 @@ input AccountUpdateInput {
   currency: Currency
 
   """
-  The host fee percentage for this account. Must be between 0 and 100.
+  The administration fee percentage for this account. Must be between 0 and 100.
   """
   hostFeePercent: Int
 
@@ -28693,7 +29362,7 @@ input AccountUpdateInput {
 
 input AccountUpdateSettingsInput {
   """
-  Whether this host account is accepting fiscal sponsorship applications.
+  Whether this host account is accepting cooperative hosting applications.
   """
   apply: Boolean
 
@@ -28725,6 +29394,7 @@ input PoliciesInput {
   USE_VENDOR_POLICY: UseVendorPolicy
   COOPERATIVE_ADMINS_CAN_SEE_PAYOUT_METHODS: Boolean
   CONTRIBUTOR_INFO_THRESHOLDS: PoliciesContributorInfoThresholdsInput
+  TAX_FORM_THRESHOLDS: PoliciesTaxFormThresholdsInput
 }
 
 input PoliciesExpensePolicies {
@@ -28755,6 +29425,12 @@ input PoliciesExpenseCategorizationInput {
 input PoliciesContributorInfoThresholdsInput {
   legalName: Int
   address: Int
+}
+
+input PoliciesTaxFormThresholdsInput {
+  US: Int
+  NON_US: Int
+  includePayPalExpenses: Boolean
 }
 
 type SendMessageResult {
@@ -29592,7 +30268,7 @@ input ProcessExpensePaymentParams {
   balanceAccountingCategory: AccountingCategoryReferenceInput
 
   """
-  Date funds were cleared on the fiscal host bank, Wise, PayPal, Stripe or any other external account holding these funds.
+  Date funds were cleared on the Cooperative Host bank, Wise, PayPal, Stripe or any other external account holding these funds.
   """
   clearedAt: DateTime
 }
@@ -30241,7 +30917,7 @@ input OrderUpdateInput {
   platformTip: AmountInput
 
   """
-  Host fee percent to be applied to the order
+  Administration fee percent to be applied to the order
   """
   hostFeePercent: Float
 
@@ -30356,7 +31032,7 @@ input PendingOrderCreateInput {
   expectedAt: DateTime
 
   """
-  Custom Host fee percent for this order
+  Custom Administration fee percent for this order
   """
   hostFeePercent: Float
 
@@ -30436,7 +31112,7 @@ input PendingOrderEditInput {
   expectedAt: DateTime
 
   """
-  Custom Host fee percent for this order
+  Custom Administration fee percent for this order
   """
   hostFeePercent: Float
 
@@ -31305,7 +31981,7 @@ input PlatformSubscriptionPlanPricing {
   includedExpensesPerMonth: Int!
 }
 
-input RequestKYCVerificationInput {
+input RequestKYCVerificationInput @oneOf {
   manual: RequestManualKYCVerificationInput
 }
 
@@ -31315,7 +31991,7 @@ input RequestManualKYCVerificationInput {
   notes: String
 }
 
-input SubmitKYCVerificationInput {
+input SubmitKYCVerificationInput @oneOf {
   manual: SubmitManualKYCVerificationInput
 }
 
