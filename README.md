@@ -13,7 +13,7 @@ If you see a step below that could be improved (or is outdated), please update t
 We recommend cloning the repository in a folder dedicated to `betterlife` projects.
 
 ```
-git clone git@github.com:betterlife/betterlife-pdf.git betterlife/pdf
+git clone git@github.com:nkaisehq/pdf.git betterlife/pdf
 cd betterlife/pdf
 npm install
 ```
