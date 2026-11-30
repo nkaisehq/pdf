@@ -39,6 +39,7 @@ export async function sendPDFResponse<PropTypes extends object>(
   res: Response,
   Component: React.ComponentType<PropTypes>,
   props: PropTypes,
+  options?: { filename?: string },
 ) {
   try {
     const stream = await renderToStream(
@@ -47,6 +48,10 @@ export async function sendPDFResponse<PropTypes extends object>(
       </IntlProvider>,
     );
     res.setHeader('Content-Type', 'application/pdf');
+    if (options?.filename) {
+      const safeName = options.filename.replace(/["\r\n]/g, '');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    }
     stream.pipe(res);
   } catch (error) {
     console.error('Error generating PDF:', error);

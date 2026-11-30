@@ -11,7 +11,9 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 
 import expensesRouter from './routes/expenses.js';
+import loansRouter from './routes/loans.js';
 import receiptsRouter from './routes/receipts.js';
+import savingsRouter from './routes/savings.js';
 import taxFormsRouter from './routes/tax-forms.js';
 import { PDFServiceError } from './lib/errors.js';
 import { isValidDebugSentryKey } from './lib/sentry.js';
@@ -103,7 +105,9 @@ app.get('/debug-sentry', (req: express.Request, res: express.Response, next: exp
 });
 
 app.use('/expenses', expensesRouter);
+app.use('/loans', loansRouter);
 app.use('/receipts', receiptsRouter);
+app.use('/savings', savingsRouter);
 app.use('/tax-forms', taxFormsRouter);
 
 // 404 handler

@@ -171,6 +171,16 @@ enum OAuthScope {
   Manage export requests.
   """
   exportRequests
+
+  """
+  Manage cooperative savings products, accounts, deposits, and withdrawals.
+  """
+  savings
+
+  """
+  Manage cooperative loan products, applications, disbursements, and repayments.
+  """
+  loans
 }
 
 """
@@ -985,7 +995,6 @@ interface Account {
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this account can use to get paid
@@ -2586,6 +2595,17 @@ enum TransactionKind {
   PLATFORM_TIP
   PLATFORM_TIP_DEBT
   PREPAID_PAYMENT_METHOD
+  SAVINGS_DEPOSIT
+  SAVINGS_WITHDRAWAL
+  SAVINGS_INTEREST
+  SAVINGS_FEE
+  SAVINGS_PENALTY
+  SAVINGS_TRANSFER
+  LOAN_DISBURSEMENT
+  LOAN_REPAYMENT
+  LOAN_FEE
+  LOAN_PENALTY
+  LOAN_WRITE_OFF
   TAX
 }
 
@@ -2916,12 +2936,6 @@ type Expense {
   """
   requestedByAccount: Account
   quote: ExpenseQuote
-  validateTransferRequirements(
-    """
-    Details of the transfer
-    """
-    details: JSON
-  ): [TransferWiseRequiredField]
   recurringExpense: RecurringExpense
 
   """
@@ -3875,7 +3889,6 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this cooperative can use to get paid. In most cases, admin only and scope: "expenses".
@@ -4595,20 +4608,10 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   ): [ManualPaymentProvider!]! @deprecated(reason: "2026-04-22: This field has moved to the Organization type")
 
   """
-  If the host supports PayPal, this will contain the client ID to use in the frontend
-  """
-  paypalClientId: String @deprecated(reason: "2026-04-22: This field has moved to the Organization type")
-
-  """
   The list of payment methods (Stripe, Paypal, manual bank transfer, etc ...) the Host can accept for its Cooperatives
   """
   supportedPaymentMethods: [PaymentMethodLegacyType]
     @deprecated(reason: "2026-04-22: This field has moved to the Organization type")
-
-  """
-  Stripe connected account
-  """
-  stripe: StripeConnectedAccount @deprecated(reason: "2026-04-22: This field has moved to the Organization type")
   contributionStats(
     """
     A collection of accounts for which the contribution stats should be returned.
@@ -5451,57 +5454,27 @@ type TransactionCollection implements Collection {
 
 enum PaymentMethodType {
   default @deprecated(reason: "Please use uppercase values")
-  alipay @deprecated(reason: "Please use uppercase values")
-  creditcard @deprecated(reason: "Please use uppercase values")
-  prepaid @deprecated(reason: "Please use uppercase values")
   payment @deprecated(reason: "Please use uppercase values")
-  subscription @deprecated(reason: "Please use uppercase values")
-  cooperative @deprecated(reason: "Please use uppercase values")
-  host @deprecated(reason: "Please use uppercase values")
-  adaptive @deprecated(reason: "Please use uppercase values")
-  giftcard @deprecated(reason: "Please use uppercase values")
-  manual @deprecated(reason: "Please use uppercase values")
-  crypto @deprecated(reason: "Please use uppercase values")
-  paymentintent @deprecated(reason: "Please use uppercase values")
-  us_bank_account @deprecated(reason: "Please use uppercase values")
-  sepa_debit @deprecated(reason: "Please use uppercase values")
-  bacs_debit @deprecated(reason: "Please use uppercase values")
-  bancontact @deprecated(reason: "Please use uppercase values")
-  link @deprecated(reason: "Please use uppercase values")
+  wallet @deprecated(reason: "Please use uppercase values")
   bank_transfer @deprecated(reason: "Please use uppercase values")
+  card @deprecated(reason: "Please use uppercase values")
+  mobile_money @deprecated(reason: "Please use uppercase values")
   payout @deprecated(reason: "Please use uppercase values")
+  subscription @deprecated(reason: "Please use uppercase values")
   virtual_card @deprecated(reason: "Please use uppercase values")
-  swish @deprecated(reason: "Please use uppercase values")
   DEFAULT
-  ALIPAY
-  CREDITCARD
-  PREPAID
   PAYMENT
-  SUBSCRIPTION
-  COOPERATIVE
-  HOST
-  ADAPTIVE
-  GIFTCARD
-  MANUAL
-  CRYPTO
-  PAYMENT_INTENT
-  US_BANK_ACCOUNT
-  SEPA_DEBIT
-  BACS_DEBIT
-  BANCONTACT
-  LINK
+  WALLET
   BANK_TRANSFER
+  CARD
+  MOBILE_MONEY
   PAYOUT
+  SUBSCRIPTION
   VIRTUAL_CARD
-  SWISH
 }
 
 enum PaymentMethodService {
-  PAYPAL
-  STRIPE
-  BETTERLIFE
-  THEGIVINGBLOCK
-  WISE
+  NKAISE
 }
 
 """
@@ -5952,6 +5925,33 @@ enum ActivityType {
   KYC_REQUESTED
   KYC_REVOKED
   KYC_VERIFIED
+  SAVINGS_PRODUCT_CREATED
+  SAVINGS_PRODUCT_UPDATED
+  SAVINGS_ACCOUNT_OPENED
+  SAVINGS_ACCOUNT_STATUS_CHANGED
+  SAVINGS_DEPOSIT_POSTED
+  SAVINGS_WITHDRAWAL_REQUESTED
+  SAVINGS_WITHDRAWAL_APPROVED
+  SAVINGS_WITHDRAWAL_REJECTED
+  SAVINGS_WITHDRAWAL_COMPLETED
+  SAVINGS_INTEREST_POSTED
+  SAVINGS_HOLD_PLACED
+  SAVINGS_HOLD_RELEASED
+  SAVINGS_MATURED
+  LOAN_PRODUCT_CREATED
+  LOAN_PRODUCT_UPDATED
+  LOAN_APPLICATION_SUBMITTED
+  LOAN_GUARANTOR_REQUESTED
+  LOAN_GUARANTOR_RESPONDED
+  LOAN_APPROVED
+  LOAN_REJECTED
+  LOAN_DISBURSED
+  LOAN_REPAYMENT_POSTED
+  LOAN_DELINQUENT
+  LOAN_DEFAULTED
+  LOAN_COLLATERAL_SEIZED
+  LOAN_PAID_OFF
+  LOAN_WRITTEN_OFF
 }
 
 """
@@ -6036,11 +6036,9 @@ enum ExpenseStatusFilter {
 
 enum PayoutMethodType {
   OTHER
-  PAYPAL
   BANK_ACCOUNT
+  NKAISE_WALLET
   ACCOUNT_BALANCE
-  CREDIT_CARD
-  STRIPE
 }
 
 """
@@ -6457,7 +6455,7 @@ type PayoutMethod {
   canBeArchived: Boolean
 
   """
-  For PayPal payout methods: whether the PayPal account has been verified via OAuth. Null for other types.
+  Whether the payout method has been verified.
   """
   isVerified: Boolean
 
@@ -6517,7 +6515,7 @@ type PaymentMethod {
   expiryDate: DateTime
 
   """
-  For monthly gift cards, this field will return the monthly limit
+  Monthly spending limit for this payment method
   """
   monthlyLimit: Amount
 
@@ -6691,20 +6689,11 @@ type PaymentMethod {
 }
 
 enum PaymentMethodLegacyType {
-  ALIPAY
-  CREDIT_CARD
-  GIFT_CARD
-  PREPAID_BUDGET
-  ACCOUNT_BALANCE
-  PAYPAL
   BANK_TRANSFER
-  ADDED_FUNDS
-  CRYPTO
-  PAYMENT_INTENT
-  US_BANK_ACCOUNT
-  SEPA_DEBIT
-  BACS_DEBIT
-  BANCONTACT
+  WALLET
+  CARD
+  MOBILE_MONEY
+  PAYMENT
 }
 
 """
@@ -6764,17 +6753,8 @@ type ConnectedAccount {
 All supported services a user can connect with
 """
 enum ConnectedAccountService {
-  paypal
-  stripe
-  stripe_customer
+  nkaise
   github
-  transferwise
-  plaid
-  gocardless
-  twitter
-  privacy @deprecated(reason: "Not using this service anymore")
-  thegivingblock
-  meetup @deprecated(reason: "Not using this service anymore")
 }
 
 """
@@ -7565,6 +7545,8 @@ type CooperativeFeatures {
   ACCOUNT_MANAGEMENT: CooperativeFeatureStatus
   KYC: CooperativeFeatureStatus
   PUBLIC_PROFILE: CooperativeFeatureStatus
+  SAVINGS: CooperativeFeatureStatus
+  LOANS: CooperativeFeatureStatus
 }
 
 enum CooperativeFeatureStatus {
@@ -7909,6 +7891,8 @@ enum ActivityClassType {
   VIRTUAL_CARDS
   FUND_EVENTS
   REPORTS
+  SAVINGS
+  LOANS
 }
 
 """
@@ -9336,14 +9320,6 @@ enum ManualPaymentProviderType {
 }
 
 """
-Stripe connected account properties
-"""
-type StripeConnectedAccount {
-  username: String
-  issuingBalance: Amount
-}
-
-"""
 Contribution statistics related to the given accounts
 """
 type ContributionStats {
@@ -9480,21 +9456,6 @@ type TransactionsImport {
   isSyncing: Boolean!
 
   """
-  Cursor that defines where the last sync left off. Useful to know if there is new data to sync
-  """
-  lastSyncCursor: String
-
-  """
-  List of available accounts for the import
-  """
-  plaidAccounts: [PlaidAccount] @deprecated(reason: "2025-07-02: Please use the generic accounts field instead.")
-
-  """
-  Institution ID (for Gocardless only)
-  """
-  institutionId: String
-
-  """
   List of available accounts for the import
   """
   institutionAccounts: [TransactionsImportAccount]
@@ -9547,49 +9508,6 @@ Type of the import
 enum TransactionsImportType {
   CSV
   MANUAL
-  PLAID
-  GOCARDLESS
-}
-
-type PlaidAccount {
-  accountId: String!
-  mask: String!
-  name: String!
-  officialName: String!
-  subtype: String!
-  type: PlaidAccountType!
-}
-
-enum PlaidAccountType {
-  """
-  Investment
-  """
-  investment
-
-  """
-  Credit
-  """
-  credit
-
-  """
-  Depository
-  """
-  depository
-
-  """
-  Loan
-  """
-  loan
-
-  """
-  Brokerage
-  """
-  brokerage
-
-  """
-  Other
-  """
-  other
 }
 
 """
@@ -9695,11 +9613,6 @@ type TransactionsImportRow {
   If an account ID is available in the imported row, it will be stored here. Returns the default account ID otherwise.
   """
   accountId: String
-
-  """
-  If the row was imported from plaid, this is the account it was imported from
-  """
-  plaidAccount: PlaidAccount @deprecated(reason: "2025-07-02: Please use the generic institutionAccount field instead.")
 
   """
   Corresponding account for the row, based on its account ID
@@ -10226,37 +10139,6 @@ type ExpenseQuoteNotice {
   text: String!
   code: String!
   link: String!
-}
-
-type TransferWiseRequiredField {
-  type: String
-  title: String
-  fields: [TransferWiseField]
-}
-
-type TransferWiseField {
-  name: String
-  group: [TransferWiseFieldGroup]
-}
-
-type TransferWiseFieldGroup {
-  key: String
-  name: String
-  type: String
-  required: Boolean
-  refreshRequirementsOnChange: Boolean
-  displayFormat: String
-  example: String
-  minLength: Int
-  maxLength: Int
-  validationRegexp: String
-  validationAsync: String
-  valuesAllowed: [TransferWiseFieldVatvkluesAllowed]
-}
-
-type TransferWiseFieldVatvkluesAllowed {
-  key: String
-  name: String
 }
 
 """
@@ -11379,7 +11261,6 @@ type Bot implements Account {
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this cooperative can use to get paid. In most cases, admin only and scope: "expenses".
@@ -12452,7 +12333,6 @@ type Cooperative implements Account &
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this cooperative can use to get paid. In most cases, admin only and scope: "expenses".
@@ -13026,19 +12906,9 @@ type Cooperative implements Account &
   ): [ManualPaymentProvider!]!
 
   """
-  If the host supports PayPal, this will contain the client ID to use in the frontend
-  """
-  paypalClientId: String
-
-  """
   The list of payout methods this Host accepts for its expenses
   """
   supportedPayoutMethods: [PayoutMethodType]
-
-  """
-  Stripe connected account
-  """
-  stripe: StripeConnectedAccount
 
   """
   List of accounting categories for this host
@@ -14420,7 +14290,6 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this cooperative can use to get paid. In most cases, admin only and scope: "expenses".
@@ -15788,7 +15657,6 @@ type Individual implements Account {
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this cooperative can use to get paid. In most cases, admin only and scope: "expenses".
@@ -17185,7 +17053,6 @@ type Organization implements Account &
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this cooperative can use to get paid. In most cases, admin only and scope: "expenses".
@@ -17778,19 +17645,9 @@ type Organization implements Account &
   ): [ManualPaymentProvider!]!
 
   """
-  If the host supports PayPal, this will contain the client ID to use in the frontend
-  """
-  paypalClientId: String
-
-  """
   The list of payout methods this Host accepts for its expenses
   """
   supportedPayoutMethods: [PayoutMethodType]
-
-  """
-  Stripe connected account
-  """
-  stripe: StripeConnectedAccount
 
   """
   List of accounting categories for this host
@@ -18655,7 +18512,6 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this cooperative can use to get paid. In most cases, admin only and scope: "expenses".
@@ -18967,44 +18823,6 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   The Account parenting this account
   """
   parent: Account
-}
-
-"""
-TransferWise related properties for bank transfer.
-"""
-type TransferWise {
-  """
-  Unique identifier for this Wise object
-  """
-  id: String!
-
-  """
-  The resource public id (ie: acc_xxxxxxxx)
-  """
-  publicId: String!
-  requiredFields(
-    """
-    The 3 letter code identifying the currency you want to receive (ie: USD, EUR, BRL, GBP)
-    """
-    currency: String!
-
-    """
-    The account JSON object being validated
-    """
-    accountDetails: JSON
-  ): [TransferWiseRequiredField]
-  availableCurrencies(
-    """
-    Ignores blocked currencies, used to generate the bank information form for manual payments
-    """
-    ignoreBlockedCurrencies: Boolean
-  ): [JSONObject]
-
-  """
-  Transferwise balances. Returns null if Transferwise account is not connected or if the user is not an admin of the account.
-  """
-  balances: [Amount!]
-  amountBatched: Amount
 }
 
 """
@@ -19833,7 +19651,6 @@ type Vendor implements Account & AccountWithContributions {
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this cooperative can use to get paid. In most cases, admin only and scope: "expenses".
@@ -20892,6 +20709,16 @@ type Query {
     """
     status: ExportRequestStatus
   ): ExportRequestCollection!
+
+  """
+  Lists Field Agents (Marketers / Merchant Partners) employed under a Cooperative or Organization fleet.
+  """
+  fieldAgents(
+    """
+    Cooperative or Organization account reference
+    """
+    account: AccountReferenceInput!
+  ): [FieldAgent!]!
   fund(
     """
     The public id identifying the Fund (ie: dgm9bnk8-0437xqry-ejpvzeol-jdayw5re)
@@ -21012,6 +20839,115 @@ type Query {
     """
     throwIfMissing: Boolean = true
   ): Individual
+  loanProducts(
+    """
+    The number of results to fetch (default 50, max 1000)
+    """
+    limit: Int! = 50
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput!
+    status: LoanProductStatus
+    productType: LoanProductType
+    currency: Currency
+    publicOnly: Boolean
+  ): LoanProductCollection!
+  loanProduct(product: LoanProductReferenceInput!): LoanProduct
+  loanQuote(
+    product: LoanProductReferenceInput
+    principalAmountCents: Int!
+    interestRateBps: Int
+    termCount: Int
+    repaymentFrequency: LoanRepaymentFrequency = MONTHLY
+    interestMethod: LoanInterestMethod = REDUCING_BALANCE
+    originationFeeFlatCents: Int = 0
+    originationFeeBps: Int = 0
+    originationFeeMode: LoanFeeDeductionMode = DEDUCT_FROM_DISBURSEMENT
+    currency: Currency = NGN
+  ): LoanQuote!
+  loanEligibility(
+    account: AccountReferenceInput!
+    memberAccount: AccountReferenceInput
+    product: LoanProductReferenceInput!
+    requestedAmountCents: Int
+    termCount: Int
+  ): LoanEligibilitySummary!
+  loans(
+    """
+    The number of results to fetch (default 25, max 1000)
+    """
+    limit: Int! = 25
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput!
+    memberAccount: AccountReferenceInput
+    status: LoanStatus
+    searchTerm: String
+  ): LoanCollection!
+  loan(loan: LoanReferenceInput!): Loan
+  myLoans(
+    """
+    The number of results to fetch (default 50, max 1000)
+    """
+    limit: Int! = 50
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput
+    status: LoanStatus
+  ): LoanCollection!
+  myGuarantorRequests(status: LoanGuarantorStatus): [LoanGuarantor!]!
+  loanRepayments(
+    """
+    The number of results to fetch (default 25, max 1000)
+    """
+    limit: Int! = 25
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput!
+    loan: LoanReferenceInput
+    status: LoanRepaymentStatus
+    channel: LoanRepaymentChannel
+  ): LoanRepaymentCollection!
+  loanLedgerEntries(
+    """
+    The number of results to fetch (default 50, max 1000)
+    """
+    limit: Int! = 50
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    loan: LoanReferenceInput!
+    entryType: LoanLedgerEntryType
+    dateFrom: DateTime
+    dateTo: DateTime
+  ): LoanLedgerEntryCollection!
+  loanPortfolioSummary(account: AccountReferenceInput!, currency: Currency): LoanPortfolioSummary!
+  loanImportBatches(
+    """
+    The number of results to fetch (default 25, max 1000)
+    """
+    limit: Int! = 25
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput!
+  ): LoanImportBatchCollection!
 
   """
   Returns the pending invitations, or null if not allowed.
@@ -21032,6 +20968,35 @@ type Query {
     """
     role: [MemberRole]
   ): [MemberInvitation]
+
+  """
+  Returns the Nkaise virtual bank account details and provisioning status for an account or member.
+  """
+  nkaiseBankAccount(account: AccountReferenceInput!): NkaiseBankAccount
+
+  """
+  Fetches country-specific Nkaise payment options for the replicated PaymentsWidget.
+  """
+  nkaisePaymentOptions(country: String = "NG"): [NkaisePaymentOption!]!
+
+  """
+  Fetches the live Nkaise primary wallet balance (in minor units) for a cooperative/organization.
+  """
+  nkaiseWalletBalance(account: AccountReferenceInput!): NkaiseWalletBalance
+
+  """
+  Fetches Nkaise wallet balance, supported banks, Finecore transfer charges, and saved beneficiaries for outbound payouts.
+  """
+  nkaisePayoutInit(account: AccountReferenceInput!, country: String = "NG"): NkaisePayoutInit
+
+  """
+  Resolves a bank account holder name via Nkaise payout rails.
+  """
+  resolveNkaiseBankAccount(
+    accountNumber: String!
+    bankCode: String!
+    country: String = "NG"
+  ): NkaiseBankAccountResolution!
 
   """
   Get an order by reference. Scope: "orders".
@@ -21258,6 +21223,167 @@ type Query {
     """
     throwIfMissing: Boolean = true
   ): Project
+  savingsProducts(
+    """
+    The number of results to fetch (default 50, max 1000)
+    """
+    limit: Int! = 50
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput!
+    status: SavingsProductStatus
+    productType: SavingsProductType
+    currency: Currency
+    publicOnly: Boolean
+  ): SavingsProductCollection!
+  savingsProduct(product: SavingsProductReferenceInput!): SavingsProduct
+  savingsAccounts(
+    """
+    The number of results to fetch (default 25, max 1000)
+    """
+    limit: Int! = 25
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput!
+    memberAccount: AccountReferenceInput
+    product: SavingsProductReferenceInput
+    status: SavingsAccountStatus
+    searchTerm: String
+  ): SavingsAccountCollection!
+  savingsAccount(savingsAccount: SavingsAccountReferenceInput!): SavingsAccount
+  mySavingsAccounts(
+    """
+    The number of results to fetch (default 50, max 1000)
+    """
+    limit: Int! = 50
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    cooperativeAccount: AccountReferenceInput
+    status: SavingsAccountStatus
+  ): SavingsAccountCollection!
+  mySavingsDeposits(
+    """
+    The number of results to fetch (default 25, max 1000)
+    """
+    limit: Int! = 25
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    savingsAccount: SavingsAccountReferenceInput
+    status: SavingsDepositStatus
+  ): SavingsDepositCollection!
+  mySavingsWithdrawals(
+    """
+    The number of results to fetch (default 25, max 1000)
+    """
+    limit: Int! = 25
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    savingsAccount: SavingsAccountReferenceInput
+    status: SavingsWithdrawalStatus
+  ): SavingsWithdrawalCollection!
+  savingsLedgerEntries(
+    """
+    The number of results to fetch (default 50, max 1000)
+    """
+    limit: Int! = 50
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    savingsAccount: SavingsAccountReferenceInput!
+    entryType: SavingsLedgerEntryType
+    dateFrom: DateTime
+    dateTo: DateTime
+  ): SavingsLedgerEntryCollection!
+  savingsDeposit(depositId: String!): SavingsDeposit
+  savingsDeposits(
+    """
+    The number of results to fetch (default 25, max 1000)
+    """
+    limit: Int! = 25
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput!
+    savingsAccount: SavingsAccountReferenceInput
+    status: SavingsDepositStatus
+    channel: SavingsDepositChannel
+  ): SavingsDepositCollection!
+  savingsWithdrawal(withdrawal: SavingsWithdrawalReferenceInput!): SavingsWithdrawal
+  savingsWithdrawals(
+    """
+    The number of results to fetch (default 25, max 1000)
+    """
+    limit: Int! = 25
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput!
+    savingsAccount: SavingsAccountReferenceInput
+    status: SavingsWithdrawalStatus
+  ): SavingsWithdrawalCollection!
+  savingsWithdrawalQuote(
+    savingsAccount: SavingsAccountReferenceInput!
+    amountCents: Int
+    isAccountClosure: Boolean = false
+  ): SavingsWithdrawalQuote!
+  savingsInterestProjection(
+    product: SavingsProductReferenceInput
+    principalAmountCents: Int!
+    recurringAmountCents: Int!
+    frequency: SavingsFrequency = MONTHLY
+    durationMonths: Int!
+    interestRateBps: Int
+    compoundingPeriod: InterestCompoundingPeriod = MONTHLY
+    withholdingTaxBps: Int = 0
+    currency: Currency = NGN
+  ): SavingsInterestProjection!
+  savingsLiquiditySummary(account: AccountReferenceInput!, currency: Currency): SavingsLiquiditySummary!
+  savingsInterestPreview(account: AccountReferenceInput!, forcePosting: Boolean = true): SavingsInterestPreview!
+  savingsInterestRuns(
+    """
+    The number of results to fetch (default 25, max 1000)
+    """
+    limit: Int! = 25
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput!
+  ): SavingsInterestRunCollection!
+  savingsImportBatches(
+    """
+    The number of results to fetch (default 25, max 1000)
+    """
+    limit: Int! = 25
+
+    """
+    The offset to use to fetch
+    """
+    offset: Int! = 0
+    account: AccountReferenceInput!
+  ): SavingsImportBatchCollection!
 
   """
   [!] Warning: this query is currently in beta and the API might change
@@ -21602,28 +21728,6 @@ type Query {
     onlyChangelogUpdates: Boolean
     orderBy: UpdateChronologicalOrderInput! = { field: CREATED_AT, direction: DESC }
   ): UpdateCollection!
-  paypalPlan(
-    """
-    The account that serves as a payment target
-    """
-    account: AccountReferenceInput!
-
-    """
-    The contribution amount for 1 quantity, without platform contribution and taxes
-    """
-    amount: AmountInput!
-    frequency: ContributionFrequency!
-
-    """
-    The order for which the plan is created, if any
-    """
-    order: OrderReferenceInput
-
-    """
-    The tier you are contributing to
-    """
-    tier: TierReferenceInput
-  ): PaypalPlan!
 
   """
   Get a personal token by reference
@@ -23201,6 +23305,33 @@ enum ActivityAndClassesType {
   KYC_REQUESTED
   KYC_REVOKED
   KYC_VERIFIED
+  SAVINGS_PRODUCT_CREATED
+  SAVINGS_PRODUCT_UPDATED
+  SAVINGS_ACCOUNT_OPENED
+  SAVINGS_ACCOUNT_STATUS_CHANGED
+  SAVINGS_DEPOSIT_POSTED
+  SAVINGS_WITHDRAWAL_REQUESTED
+  SAVINGS_WITHDRAWAL_APPROVED
+  SAVINGS_WITHDRAWAL_REJECTED
+  SAVINGS_WITHDRAWAL_COMPLETED
+  SAVINGS_INTEREST_POSTED
+  SAVINGS_HOLD_PLACED
+  SAVINGS_HOLD_RELEASED
+  SAVINGS_MATURED
+  LOAN_PRODUCT_CREATED
+  LOAN_PRODUCT_UPDATED
+  LOAN_APPLICATION_SUBMITTED
+  LOAN_GUARANTOR_REQUESTED
+  LOAN_GUARANTOR_RESPONDED
+  LOAN_APPROVED
+  LOAN_REJECTED
+  LOAN_DISBURSED
+  LOAN_REPAYMENT_POSTED
+  LOAN_DELINQUENT
+  LOAN_DEFAULTED
+  LOAN_COLLATERAL_SEIZED
+  LOAN_PAID_OFF
+  LOAN_WRITTEN_OFF
   COOPERATIVE
   EXPENSES
   CONTRIBUTIONS
@@ -23208,6 +23339,8 @@ enum ActivityAndClassesType {
   VIRTUAL_CARDS
   FUND_EVENTS
   REPORTS
+  SAVINGS
+  LOANS
 }
 
 """
@@ -23374,6 +23507,28 @@ type ExportRequestCollection implements Collection {
   limit: Int
   totalCount: Int
   nodes: [ExportRequest!]!
+}
+
+"""
+A Marketer / Merchant Partner (Field Agent) managed under a Cooperative or Organization fleet.
+"""
+type FieldAgent {
+  id: String!
+  firstName: String!
+  lastName: String!
+  phone: String
+  email: String!
+  referralCode: String!
+  status: FieldAgentStatus!
+  territory: String
+  existing: Boolean
+}
+
+enum FieldAgentStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  REMOVED
 }
 
 """
@@ -24202,7 +24357,6 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this cooperative can use to get paid. In most cases, admin only and scope: "expenses".
@@ -24600,6 +24754,772 @@ type HostCollection implements Collection {
   limit: Int
   totalCount: Int
   nodes: [Host]
+}
+
+type LoanProductCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [LoanProduct!]!
+}
+
+type LoanProduct {
+  id: String!
+  legacyId: Int!
+  publicId: String
+  cooperative: Account
+  code: String!
+  name: String!
+  slug: String!
+  description: String
+  productType: LoanProductType!
+  status: LoanProductStatus!
+  version: Int!
+  isPublic: Boolean!
+  currency: String!
+  minLoanAmount: Amount!
+  maxLoanAmount: Amount
+  defaultLoanAmount: Amount
+  minTermCount: Int!
+  maxTermCount: Int!
+  defaultTermCount: Int!
+  repaymentFrequency: LoanRepaymentFrequency!
+  interestMethod: LoanInterestMethod!
+  interestRateBps: Int!
+  originationFeeFlat: Amount!
+  originationFeeBps: Int!
+  originationFeeMode: LoanFeeDeductionMode!
+  latePenaltyFlat: Amount!
+  latePenaltyBps: Int!
+  latePenaltyGraceDays: Int!
+  defaultThresholdDays: Int!
+  savingsMultiplier: Int
+  collateralCoverageBps: Int!
+  requiresGuarantors: Boolean!
+  minGuarantorsCount: Int!
+  guarantorCollateralBps: Int!
+  requiresActiveMembership: Boolean!
+  minMembershipDays: Int!
+  requiresKycVerification: Boolean!
+  maxActiveLoansPerMember: Int!
+  allowEarlyRepayment: Boolean!
+  earlyRepaymentFeeBps: Int!
+  allowSavingsAutoRepay: Boolean!
+  requiresDualApprovalAboveAmount: Amount
+  eligibilityRules: JSON
+  availableActions: [String!]!
+  activeLoansCount: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+enum LoanProductType {
+  SALARY_ADVANCE
+  EMERGENCY
+  ASSET_FINANCING
+  BUSINESS_WORKING_CAPITAL
+  AGRICULTURAL
+  PERSONAL
+}
+
+enum LoanProductStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum LoanRepaymentFrequency {
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  QUARTERLY
+  BULLET
+}
+
+enum LoanInterestMethod {
+  REDUCING_BALANCE
+  FLAT_RATE
+  INTEREST_ONLY
+}
+
+enum LoanFeeDeductionMode {
+  DEDUCT_FROM_DISBURSEMENT
+  ADD_TO_PRINCIPAL
+  UPFRONT_SEPARATE
+}
+
+input LoanProductReferenceInput {
+  id: String
+  legacyId: Int
+}
+
+type LoanQuote {
+  requestedPrincipal: Amount!
+  financedPrincipal: Amount!
+  originationFee: Amount!
+  netDisbursementAmount: Amount!
+  totalInterest: Amount!
+  totalRepayable: Amount!
+  installmentAmountEstimate: Amount!
+  aprBps: Int!
+  installments: [LoanAmortizationInstallment!]!
+}
+
+type LoanAmortizationInstallment {
+  installmentNumber: Int!
+  dueDate: DateTime!
+  principalDue: Amount!
+  interestDue: Amount!
+  feeDue: Amount!
+  totalDue: Amount!
+  remainingPrincipalBalance: Amount!
+}
+
+type LoanEligibilitySummary {
+  eligible: Boolean!
+  blockingReasons: [LoanEligibilityBlockingReason!]!
+  totalSavingsBalance: Amount!
+  availableCollateralSavings: Amount!
+  requiredCollateralAmount: Amount!
+  maxBorrowableBySavings: Amount
+  maxAllowedAmount: Amount
+  requiredGuarantorsCount: Int!
+  defaultDestinationBankAccount: JSON
+  quote: LoanQuote
+}
+
+type LoanEligibilityBlockingReason {
+  code: String!
+  message: String!
+}
+
+type LoanCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [Loan!]!
+}
+
+type Loan {
+  id: String!
+  legacyId: Int!
+  publicId: String
+  loanNumber: String!
+  currency: String!
+  status: LoanStatus!
+  productVersion: Int!
+  product: LoanProduct!
+  cooperative: Account
+  memberAccount: Account
+  memberNkaiseBankAccount: NkaiseBankAccount
+  requestedAmount: Amount!
+  approvedAmount: Amount!
+  disbursedAmount: Amount!
+  originationFeeAmount: Amount!
+  termCount: Int!
+  repaymentFrequency: LoanRepaymentFrequency!
+  interestMethod: LoanInterestMethod!
+  interestRateBps: Int!
+  principalBalance: Amount!
+  interestBalance: Amount!
+  feeBalance: Amount!
+  penaltyBalance: Amount!
+  totalOutstanding: Amount!
+  totalRepaidPrincipal: Amount!
+  totalRepaidInterest: Amount!
+  totalRepaidFees: Amount!
+  totalRepaidPenalties: Amount!
+  totalRepaid: Amount!
+  requiredApprovalsCount: Int!
+  approvedCount: Int!
+  requiredGuarantorsCount: Int!
+  acceptedGuarantorsCount: Int!
+  disbursementChannel: LoanDisbursementChannel!
+  destinationSavingsAccount: SavingsAccount
+  destinationBankDetails: JSON
+  purpose: String
+  rejectionReason: String
+  cancellationReason: String
+  writeOffReason: String
+  externalReference: String
+  daysPastDue: Int!
+  appliedAt: DateTime!
+  approvedAt: DateTime
+  disbursedAt: DateTime
+  firstDueDate: DateTime
+  maturityDate: DateTime
+  nextDueDate: DateTime
+  paidOffAt: DateTime
+  defaultedAt: DateTime
+  writtenOffAt: DateTime
+  approvals: [LoanApproval!]!
+  guarantors: [LoanGuarantor!]!
+  collaterals: [LoanCollateral!]!
+  installments: [LoanInstallment!]!
+  repayments: [LoanRepayment!]!
+  availableActions: [String!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+enum LoanStatus {
+  PENDING_GUARANTORS
+  PENDING_APPROVAL
+  APPROVED
+  PROCESSING_DISBURSEMENT
+  ACTIVE
+  DELINQUENT
+  DEFAULTED
+  PAID_OFF
+  REJECTED
+  CANCELLED
+  WRITTEN_OFF
+}
+
+"""
+Virtual bank account provisioned on Nkaise for a cooperative, organization, or member.
+"""
+type NkaiseBankAccount {
+  walletId: String
+  accountNumber: String
+  bankName: String
+  bankCode: String
+  accountName: String
+  currency: String
+  provider: String
+  provisionedAt: String
+  status: String!
+}
+
+enum LoanDisbursementChannel {
+  NKAISE_BANK_PAYOUT
+  MANUAL_TELLER
+  CREDIT_TO_SAVINGS
+}
+
+type SavingsAccount {
+  id: String!
+  legacyId: Int!
+  publicId: String
+  accountNumber: String!
+  nickname: String
+  currency: String!
+  status: SavingsAccountStatus!
+  productVersion: Int!
+  product: SavingsProduct!
+  cooperative: Account
+  memberAccount: Account
+  memberNkaiseBankAccount: NkaiseBankAccount
+  principalBalance: Amount!
+  postedInterestBalance: Amount!
+  accruedInterest: Amount!
+  heldBalance: Amount!
+  totalBalance: Amount!
+  availableBalance: Amount!
+  customInterestRateBps: Int
+  targetAmount: Amount
+  targetDate: DateTime
+  lockUntilDate: DateTime
+  maturityDate: DateTime
+  rolloverPolicy: SavingsRolloverPolicy
+  openedAt: DateTime
+  lastActivityAt: DateTime
+  lastInterestPostedAt: DateTime
+  dormantSince: DateTime
+  closedAt: DateTime
+  closureReason: String
+  holds: [SavingsAccountHold!]!
+  schedules: [SavingsSchedule!]!
+  availableActions: [String!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+enum SavingsAccountStatus {
+  PENDING_APPROVAL
+  PENDING_OPENING_DEPOSIT
+  ACTIVE
+  DORMANT
+  FROZEN
+  MATURED
+  CLOSED
+}
+
+type SavingsProduct {
+  id: String!
+  legacyId: Int!
+  publicId: String
+  cooperative: Account
+  code: String!
+  name: String!
+  slug: String!
+  description: String
+  productType: SavingsProductType!
+  status: SavingsProductStatus!
+  version: Int!
+  isPublic: Boolean!
+  currency: String!
+  defaultContributionAmount: Amount!
+  minDepositAmount: Amount!
+  maxDepositAmount: Amount
+  openingBalanceAmount: Amount!
+  minBalanceAmount: Amount!
+  maxBalanceAmount: Amount
+  defaultTargetAmount: Amount
+  frequency: SavingsFrequency!
+  allowAdHocDeposits: Boolean!
+  allowCustomContributionAmount: Boolean!
+  gracePeriodDays: Int!
+  lateDepositFeeAmount: Amount!
+  lateDepositFeeBps: Int!
+  interestRateBps: Int!
+  interestRateTiers: [SavingsInterestTier!]
+  interestCalculationMethod: InterestCalculationMethod!
+  interestCompoundingPeriod: InterestCompoundingPeriod!
+  interestPostingFrequency: InterestPostingFrequency!
+  dayCountConvention: DayCountConvention!
+  minBalanceForInterest: Amount!
+  withholdingTaxBps: Int!
+  withdrawalPolicy: SavingsWithdrawalPolicy!
+  maxWithdrawalsPerMonth: Int
+  minWithdrawalAmount: Amount!
+  maxWithdrawalAmountPerRequest: Amount
+  maxWithdrawalAmountPerMonth: Amount
+  lockInDays: Int!
+  tenorDays: Int
+  withdrawalNoticeDays: Int!
+  allowEarlyWithdrawal: Boolean!
+  earlyWithdrawalPenaltyBps: Int!
+  earlyWithdrawalForfeitInterest: Boolean!
+  earlyWithdrawalFlatFee: Amount!
+  withdrawalFeeFlat: Amount!
+  withdrawalFeeBps: Int!
+  requiresApprovalAboveAmount: Amount
+  requiresDualApprovalAboveAmount: Amount
+  maintenanceFeeAmount: Amount!
+  maintenanceFeeFrequency: SavingsMaintenanceFeeFrequency!
+  dormancyThresholdDays: Int!
+  maxAccountsPerMember: Int!
+  requiresActiveMembership: Boolean!
+  requiresKycVerification: Boolean!
+  requiresAccountApproval: Boolean!
+  allowLoanCollateralLien: Boolean!
+  defaultRolloverPolicy: SavingsRolloverPolicy!
+  principalAccountingCategoryId: Int
+  interestExpenseCategoryId: Int
+  feeIncomeCategoryId: Int
+  availableActions: [String!]!
+  activeAccountsCount: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+enum SavingsProductType {
+  REGULAR
+  COMPULSORY_THRIFT
+  TARGET_GOAL
+  FIXED_DEPOSIT
+  YOUTH_EDUCATION
+}
+
+enum SavingsProductStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum SavingsFrequency {
+  FLEXIBLE
+  DAILY
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+  ONE_TIME
+}
+
+type SavingsInterestTier {
+  minBalance: Amount!
+  maxBalance: Amount
+  rateBps: Int!
+}
+
+enum InterestCalculationMethod {
+  DAILY_BALANCE
+  MINIMUM_MONTHLY_BALANCE
+  AVERAGE_DAILY_BALANCE
+}
+
+enum InterestCompoundingPeriod {
+  NONE
+  DAILY
+  MONTHLY
+  QUARTERLY
+  ANNUALLY
+  AT_MATURITY
+}
+
+enum InterestPostingFrequency {
+  MONTHLY
+  QUARTERLY
+  ANNUALLY
+  AT_MATURITY
+}
+
+enum DayCountConvention {
+  ACTUAL_365
+  ACTUAL_360
+  THIRTY_360
+}
+
+enum SavingsWithdrawalPolicy {
+  ANYTIME
+  NOTICE_REQUIRED
+  MATURITY_ONLY
+  LOCKED_UNTIL_TARGET
+  APPROVAL_REQUIRED
+}
+
+enum SavingsMaintenanceFeeFrequency {
+  NONE
+  MONTHLY
+  ANNUAL
+}
+
+enum SavingsRolloverPolicy {
+  PAYOUT_TO_WALLET
+  ROLLOVER_PRINCIPAL
+  ROLLOVER_PRINCIPAL_AND_INTEREST
+  CONVERT_TO_REGULAR
+}
+
+type SavingsAccountHold {
+  id: String!
+  legacyId: Int!
+  amount: Amount!
+  reason: SavingsHoldReason!
+  status: SavingsHoldStatus!
+  referenceType: String
+  referenceId: String
+  description: String
+  expiresAt: DateTime
+  releasedAt: DateTime
+  consumedAt: DateTime
+  createdAt: DateTime!
+}
+
+enum SavingsHoldReason {
+  WITHDRAWAL_PENDING
+  LOAN_COLLATERAL
+  COMPLIANCE_FREEZE
+  DISPUTE
+}
+
+enum SavingsHoldStatus {
+  ACTIVE
+  RELEASED
+  CONSUMED
+}
+
+type SavingsSchedule {
+  id: String!
+  legacyId: Int!
+  amount: Amount!
+  frequency: SavingsFrequency!
+  dayOfMonth: Int
+  dayOfWeek: Int
+  status: SavingsScheduleStatus!
+  autoDebit: Boolean!
+  nextDueDate: DateTime
+  lastPaidAt: DateTime
+  consecutiveOnTimeCount: Int!
+  missedInstallmentsCount: Int!
+  overdueAmount: Amount!
+}
+
+enum SavingsScheduleStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+type LoanApproval {
+  id: String!
+  legacyId: Int!
+  decision: LoanReviewDecision!
+  reason: String
+  twoFactorVerified: Boolean!
+  decidedAt: DateTime!
+  approver: Individual
+}
+
+enum LoanReviewDecision {
+  APPROVED
+  REJECTED
+}
+
+type LoanGuarantor {
+  id: String!
+  legacyId: Int!
+  loan: Loan
+  guarantorAccount: Account
+  savingsAccount: SavingsAccount
+  guaranteedAmount: Amount!
+  status: LoanGuarantorStatus!
+  responseNote: String
+  respondedAt: DateTime
+  createdAt: DateTime!
+}
+
+enum LoanGuarantorStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  RELEASED
+  SEIZED
+}
+
+type LoanCollateral {
+  id: String!
+  legacyId: Int!
+  savingsAccount: SavingsAccount
+  lockedAmount: Amount!
+  seizedAmount: Amount!
+  status: LoanCollateralStatus!
+  seizedAt: DateTime
+  releasedAt: DateTime
+  createdAt: DateTime!
+}
+
+enum LoanCollateralStatus {
+  ACTIVE
+  RELEASED
+  SEIZED
+}
+
+type LoanInstallment {
+  id: String!
+  legacyId: Int!
+  installmentNumber: Int!
+  dueDate: DateTime!
+  principalDue: Amount!
+  interestDue: Amount!
+  feeDue: Amount!
+  penaltyDue: Amount!
+  principalPaid: Amount!
+  interestPaid: Amount!
+  feePaid: Amount!
+  penaltyPaid: Amount!
+  remainingPrincipalBalance: Amount!
+  status: LoanInstallmentStatus!
+  paidAt: DateTime
+}
+
+enum LoanInstallmentStatus {
+  UPCOMING
+  DUE
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  WAIVED
+}
+
+type LoanRepayment {
+  id: String!
+  legacyId: Int!
+  loan: Loan
+  sourceSavingsAccount: SavingsAccount
+  amount: Amount!
+  principalApplied: Amount!
+  interestApplied: Amount!
+  feeApplied: Amount!
+  penaltyApplied: Amount!
+  channel: LoanRepaymentChannel!
+  status: LoanRepaymentStatus!
+  externalReference: String
+  transactionGroup: String
+  description: String
+  failureReason: String
+  postedAt: DateTime
+  createdAt: DateTime!
+}
+
+enum LoanRepaymentChannel {
+  NKAISE_ONLINE
+  NKAISE_BANK_TRANSFER
+  FIELD_AGENT
+  MANUAL_TELLER
+  BULK_PAYROLL
+  SAVINGS_OFFSET
+  COLLATERAL_SEIZURE
+}
+
+enum LoanRepaymentStatus {
+  INITIATED
+  PENDING_VERIFICATION
+  PROCESSING
+  POSTED
+  FAILED
+  REJECTED
+  REVERSED
+}
+
+input LoanReferenceInput {
+  id: String
+  legacyId: Int
+  loanNumber: String
+}
+
+type LoanRepaymentCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [LoanRepayment!]!
+}
+
+type LoanLedgerEntryCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [LoanLedgerEntry!]!
+}
+
+type LoanLedgerEntry {
+  id: String!
+  legacyId: Int!
+  entryType: LoanLedgerEntryType!
+  direction: LoanLedgerDirection!
+  amount: Amount!
+  signedAmount: Amount!
+  balanceAfter: Amount!
+  transactionGroup: String
+  description: String
+  effectiveAt: DateTime!
+  createdAt: DateTime!
+}
+
+enum LoanLedgerEntryType {
+  DISBURSEMENT
+  ORIGINATION_FEE
+  INTEREST_ACCRUAL
+  REPAYMENT_PRINCIPAL
+  REPAYMENT_INTEREST
+  REPAYMENT_FEE
+  REPAYMENT_PENALTY
+  LATE_PENALTY
+  COLLATERAL_OFFSET
+  WAIVER
+  WRITE_OFF
+  REVERSAL
+}
+
+enum LoanLedgerDirection {
+  DEBIT
+  CREDIT
+}
+
+type LoanPortfolioSummary {
+  currency: String!
+  totalLoansCount: Int!
+  pendingGuarantorsCount: Int!
+  pendingApprovalCount: Int!
+  approvedCount: Int!
+  activeCount: Int!
+  delinquentCount: Int!
+  defaultedCount: Int!
+  paidOffCount: Int!
+  writtenOffCount: Int!
+  totalDisbursed: Amount!
+  totalPrincipalOutstanding: Amount!
+  totalInterestOutstanding: Amount!
+  totalFeesOutstanding: Amount!
+  totalPenaltiesOutstanding: Amount!
+  totalOutstanding: Amount!
+  totalRepaid: Amount!
+  par1Amount: Amount!
+  par30Amount: Amount!
+  par90Amount: Amount!
+  par30RatioBps: Int!
+  cooperativeCashBalance: Amount!
+  availableLendingCapacity: Amount!
+}
+
+type LoanImportBatchCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [LoanImportBatch!]!
+}
+
+type LoanImportBatch {
+  id: String!
+  legacyId: Int!
+  fileName: String!
+  status: LoanImportBatchStatus!
+  totalRows: Int!
+  validRows: Int!
+  processedRows: Int!
+  failedRows: Int!
+  totalAmount: Amount!
+  summary: JSON
+  createdAt: DateTime!
+}
+
+enum LoanImportBatchStatus {
+  PREVIEWED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+type NkaisePaymentOption {
+  id: String!
+  label: String!
+  description: String
+  icon: String
+  badge: String
+  disabled: Boolean
+  feePercent: Float
+  feeCap: Float
+  feeFlat: Float
+}
+
+type NkaiseWalletBalance {
+  companyId: String!
+  walletId: String
+  balance: Int!
+  reservedBalance: Int!
+  availableBalance: Int!
+  currency: String!
+}
+
+type NkaisePayoutInit {
+  companyId: String!
+  walletId: String
+  currency: String!
+  balance: Float!
+  banks: [NkaiseBankInstitution!]!
+  charges: JSON
+  beneficiaries: JSON
+}
+
+type NkaiseBankInstitution {
+  code: String!
+  name: String!
+  id: String
+}
+
+type NkaiseBankAccountResolution {
+  success: Boolean!
+  accountName: String
+  accountNumber: String
+  bankCode: String
+  bankName: String
+  message: String
 }
 
 """
@@ -25428,7 +26348,6 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   The list of expense types supported by this account
   """
   supportedExpenseTypes: [ExpenseType!]!
-  transferwise: TransferWise
 
   """
   The list of payout methods that this cooperative can use to get paid. In most cases, admin only and scope: "expenses".
@@ -25823,6 +26742,313 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   parent: Account
 }
 
+type SavingsProductCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [SavingsProduct!]!
+}
+
+input SavingsProductReferenceInput {
+  id: String
+  legacyId: Int
+}
+
+type SavingsAccountCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [SavingsAccount!]!
+}
+
+input SavingsAccountReferenceInput {
+  id: String
+  legacyId: Int
+  accountNumber: String
+}
+
+type SavingsDepositCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [SavingsDeposit!]!
+}
+
+type SavingsDeposit {
+  id: String!
+  legacyId: Int!
+  savingsAccount: SavingsAccount
+  amount: Amount!
+  channel: SavingsDepositChannel!
+  status: SavingsDepositStatus!
+  externalReference: String
+  transactionGroup: String
+  description: String
+  postedAt: DateTime
+  failureReason: String
+  createdAt: DateTime!
+}
+
+enum SavingsDepositChannel {
+  NKAISE_ONLINE
+  NKAISE_BANK_TRANSFER
+  FIELD_AGENT
+  MANUAL_TELLER
+  BULK_PAYROLL
+  INTERNAL_TRANSFER
+}
+
+enum SavingsDepositStatus {
+  INITIATED
+  PENDING_VERIFICATION
+  PROCESSING
+  POSTED
+  FAILED
+  REJECTED
+  REVERSED
+}
+
+type SavingsWithdrawalCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [SavingsWithdrawal!]!
+}
+
+type SavingsWithdrawal {
+  id: String!
+  legacyId: Int!
+  savingsAccount: SavingsAccount
+  requestedAmount: Amount!
+  feeAmount: Amount!
+  penaltyAmount: Amount!
+  forfeitedInterestAmount: Amount!
+  netPayoutAmount: Amount!
+  isAccountClosure: Boolean!
+  payoutChannel: SavingsPayoutChannel!
+  destinationBankDetails: JSON
+  status: SavingsWithdrawalStatus!
+  noticeEndsAt: DateTime
+  requiredApprovalsCount: Int!
+  approvedCount: Int!
+  externalReference: String
+  reason: String
+  rejectionReason: String
+  disbursedAt: DateTime
+  approvals: [SavingsWithdrawalApproval!]!
+  availableActions: [String!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+enum SavingsPayoutChannel {
+  NKAISE_BANK_PAYOUT
+  INTERNAL_TRANSFER
+  MANUAL_TELLER
+}
+
+enum SavingsWithdrawalStatus {
+  NOTICE_PERIOD
+  PENDING_APPROVAL
+  APPROVED
+  PROCESSING_PAYOUT
+  COMPLETED
+  REJECTED
+  CANCELLED
+  FAILED
+}
+
+type SavingsWithdrawalApproval {
+  id: String!
+  decision: SavingsWithdrawalReviewDecision!
+  reason: String
+  twoFactorVerified: Boolean!
+  decidedAt: DateTime!
+  approver: Individual
+}
+
+enum SavingsWithdrawalReviewDecision {
+  APPROVED
+  REJECTED
+}
+
+type SavingsLedgerEntryCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [SavingsLedgerEntry!]!
+}
+
+type SavingsLedgerEntry {
+  id: String!
+  legacyId: Int!
+  entryType: SavingsLedgerEntryType!
+  direction: SavingsLedgerDirection!
+  amount: Amount!
+  signedAmount: Amount!
+  balanceAfter: Amount!
+  principalBalanceAfter: Amount!
+  postedInterestBalanceAfter: Amount!
+  transactionGroup: String
+  description: String!
+  effectiveAt: DateTime!
+  createdAt: DateTime!
+}
+
+enum SavingsLedgerEntryType {
+  DEPOSIT
+  WITHDRAWAL
+  INTEREST_CREDIT
+  WITHHOLDING_TAX
+  EARLY_WITHDRAWAL_PENALTY
+  WITHDRAWAL_FEE
+  MAINTENANCE_FEE
+  LATE_FEE
+  TRANSFER_IN
+  TRANSFER_OUT
+  ADJUSTMENT_CREDIT
+  ADJUSTMENT_DEBIT
+  REVERSAL
+}
+
+enum SavingsLedgerDirection {
+  CREDIT
+  DEBIT
+}
+
+input SavingsWithdrawalReferenceInput {
+  id: String
+  legacyId: Int
+}
+
+type SavingsWithdrawalQuote {
+  allowed: Boolean!
+  blockingReasons: [WithdrawalQuoteBlockingReason!]!
+  requestedAmount: Amount!
+  totalBalance: Amount!
+  heldBalance: Amount!
+  minBalanceAmount: Amount!
+  availableBalance: Amount!
+  monthlyWithdrawalsUsed: Int!
+  maxWithdrawalsPerMonth: Int
+  monthlyAmountWithdrawn: Amount!
+  maxWithdrawalAmountPerMonth: Amount
+  isEarlyWithdrawal: Boolean!
+  lockUntilDate: DateTime
+  maturityDate: DateTime
+  noticeDaysRequired: Int!
+  noticeEndsAt: DateTime
+  feeAmount: Amount!
+  penaltyAmount: Amount!
+  forfeitedInterestAmount: Amount!
+  netPayoutAmount: Amount!
+  requiredApprovalsCount: Int!
+  defaultDestinationBankAccount: JSON
+}
+
+type WithdrawalQuoteBlockingReason {
+  code: String!
+  message: String!
+}
+
+type SavingsInterestProjection {
+  totalContributed: Amount!
+  grossInterest: Amount!
+  withholdingTax: Amount!
+  netInterest: Amount!
+  projectedFinalBalance: Amount!
+  effectiveYieldBps: Int!
+}
+
+type SavingsLiquiditySummary {
+  currency: String!
+  activeAccountsCount: Int!
+  totalAccountsCount: Int!
+  totalMemberPrincipal: Amount!
+  totalPostedInterest: Amount!
+  totalAccruedUnpostedInterest: Amount!
+  totalHeld: Amount!
+  totalSavingsLiability: Amount!
+  withdrawableLiability: Amount!
+  pendingWithdrawalsCount: Int!
+  cashBalance: Amount!
+  operatingBalance: Amount!
+  nkaiseWalletBalance: Amount
+  liquidityCoverageBps: Int!
+}
+
+type SavingsInterestPreview {
+  asOfDate: String!
+  accountsCount: Int!
+  totalGrossInterestCents: Float!
+  totalWithholdingTaxCents: Float!
+  totalNetInterestCents: Float!
+  operatingBalanceCents: Float!
+  hasSufficientOperatingBalance: Boolean!
+  items: JSON!
+}
+
+type SavingsInterestRunCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [SavingsInterestRun!]!
+}
+
+type SavingsInterestRun {
+  id: String!
+  legacyId: Int!
+  runType: SavingsInterestRunType!
+  periodStart: String!
+  periodEnd: String!
+  status: SavingsInterestRunStatus!
+  accountsProcessed: Int!
+  totalInterestPostedCents: Float!
+  totalTaxWithheldCents: Float!
+  startedAt: DateTime!
+  completedAt: DateTime
+  errorMessage: String
+}
+
+enum SavingsInterestRunType {
+  DAILY_ACCRUAL
+  INTEREST_POSTING
+}
+
+enum SavingsInterestRunStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+type SavingsImportBatchCollection implements Collection {
+  offset: Int
+  limit: Int
+  totalCount: Int
+  nodes: [SavingsImportBatch!]!
+}
+
+type SavingsImportBatch {
+  id: String!
+  legacyId: Int!
+  fileName: String!
+  status: SavingsImportBatchStatus!
+  totalRows: Int!
+  validRows: Int!
+  processedRows: Int!
+  failedRows: Int!
+  totalAmount: Amount!
+  summary: JSON
+  createdAt: DateTime!
+}
+
+enum SavingsImportBatchStatus {
+  PREVIEWED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 type SearchResponse {
   """
   Search results
@@ -26204,13 +27430,6 @@ input TransactionReferenceInput {
   legacyId: Int @deprecated(reason: "2026-02-25: use id")
 }
 
-"""
-A PayPal plan to associate with a contribution
-"""
-type PaypalPlan {
-  id: String!
-}
-
 input VirtualCardRequestReferenceInput {
   """
   The public id identifying the virtual card request (ie: vcr_xxxxxxxx)
@@ -26440,6 +27659,11 @@ type Mutation {
     Existing Nkaise company ID to provision this cooperative from.
     """
     nkaiseCompanyId: String
+
+    """
+    Description of the role of the user creating the cooperative.
+    """
+    roleDescription: String
 
     """
     If true, the cooperative will be created with Money Management activated, allowing it to manage its own funds directly. Defaults to true when no host is provided.
@@ -27269,16 +28493,6 @@ type Mutation {
   ): Expense!
 
   """
-  Create a Stripe payment intent
-  """
-  createExpenseStripePaymentIntent(
-    """
-    Reference of the expense to process
-    """
-    expense: ExpenseReferenceInput!
-  ): StripePaymentIntent!
-
-  """
   Create a new export request. Scopes: "exportRequests" (+ "transactions" and "incognito" for TRANSACTIONS exports, "host" for HOSTED_COOPERATIVES exports).
   """
   createExportRequest(
@@ -27312,6 +28526,31 @@ type Mutation {
     """
     exportRequest: ExportRequestReferenceInput!
   ): ExportRequest!
+
+  """
+  Onboards or links a Field Agent (Marketer / Merchant Partner) into a Cooperative or Organization fleet on Nkaise.
+  """
+  onboardFieldAgent(
+    account: AccountReferenceInput!
+    firstName: String!
+    lastName: String = ""
+    phone: String!
+    email: String
+    territory: String
+    notes: String
+  ): FieldAgent!
+
+  """
+  Updates a Field Agent status (ACTIVE / SUSPENDED / REMOVED) or territory within the account fleet.
+  """
+  updateFieldAgentStatus(
+    account: AccountReferenceInput!
+    agentId: String!
+    currentStatus: FieldAgentStatus
+    status: FieldAgentStatus!
+    territory: String
+    notes: String
+  ): FieldAgent!
 
   """
   Mark an account as confirmed
@@ -27502,6 +28741,103 @@ type Mutation {
     """
     file: Upload
   ): LegalDocument!
+  createLoanProduct(account: AccountReferenceInput!, product: LoanProductCreateInput!): LoanProduct!
+  updateLoanProduct(product: LoanProductReferenceInput!, patch: LoanProductUpdateInput!): LoanProduct!
+  setLoanProductStatus(product: LoanProductReferenceInput!, action: LoanProductAction!): LoanProduct!
+  applyForLoan(application: LoanApplicationInput!): Loan!
+  respondToLoanGuarantorRequest(
+    guarantor: LoanGuarantorReferenceInput!
+    accept: Boolean!
+    savingsAccount: SavingsAccountReferenceInput
+    responseNote: String
+  ): LoanGuarantor!
+  reviewLoanApplication(
+    loan: LoanReferenceInput!
+    decision: LoanReviewDecision!
+    approvedAmountCents: Int
+    reason: String
+  ): Loan!
+  cancelLoanApplication(loan: LoanReferenceInput!, reason: String): Loan!
+  sendLoanDisbursementOtp(loan: LoanReferenceInput!, channel: String = "email"): LoanDisbursementOtpResponse!
+  disburseLoan(
+    loan: LoanReferenceInput!
+    otpCode: String
+    bankCodeOverride: String
+    accountNumberOverride: String
+    accountNameOverride: String
+    bankNameOverride: String
+  ): Loan!
+  initiateOnlineLoanRepayment(
+    loan: LoanReferenceInput!
+    amountCents: Int!
+    provider: String = "paystack"
+    description: String
+    redirectUrl: String
+    idempotencyKey: String
+  ): LoanRepaymentInitResponse!
+  verifyLoanRepayment(repayment: LoanRepaymentReferenceInput!, reference: String): LoanRepayment!
+  recordManualLoanRepayment(
+    loan: LoanReferenceInput!
+    amountCents: Int!
+    channel: LoanRepaymentChannel = MANUAL_TELLER
+    description: String
+    externalReference: String
+    idempotencyKey: String
+  ): LoanRepayment!
+  submitFieldAgentLoanRepayment(
+    loan: LoanReferenceInput!
+    amountCents: Int!
+    description: String
+    fieldReference: String
+    idempotencyKey: String
+  ): LoanRepayment!
+  approveFieldAgentLoanRepayment(
+    repayment: LoanRepaymentReferenceInput!
+    approved: Boolean!
+    failureReason: String
+  ): LoanRepayment!
+  repayLoanFromSavings(
+    loan: LoanReferenceInput!
+    savingsAccount: SavingsAccountReferenceInput!
+    amountCents: Int!
+    description: String
+    idempotencyKey: String
+  ): LoanRepayment!
+  previewLoanRepaymentImportBatch(
+    account: AccountReferenceInput!
+    fileName: String!
+    csvContent: String!
+  ): LoanImportBatch!
+  commitLoanRepaymentImportBatch(batchId: Int!): LoanImportBatch!
+  seizeLoanCollateral(loan: LoanReferenceInput!, reason: String): LoanSeizeCollateralResponse!
+  writeOffLoan(loan: LoanReferenceInput!, reason: String!): Loan!
+
+  """
+  Dry-run validates a cooperative member CSV (phone required, email optional) and returns column mapping, stats, and sample rows.
+  """
+  previewCooperativeMemberImport(
+    account: AccountReferenceInput!
+    csvContent: String!
+    columnMapping: JSON
+    defaultCountryISO: String = "NG"
+    duplicatePolicy: MemberImportDuplicatePolicy = SKIP
+    defaultRole: String = "MEMBER"
+  ): MemberImportPreviewResponse!
+
+  """
+  Imports validated cooperative members (phone required, email optional) in fault-isolated chunks and optionally syncs to Nkaise.
+  """
+  importCooperativeMembers(
+    account: AccountReferenceInput!
+    csvContent: String!
+    columnMapping: JSON
+    defaultCountryISO: String = "NG"
+    duplicatePolicy: MemberImportDuplicatePolicy = SKIP
+    activationMode: MemberImportActivationMode = ACTIVE_ROSTER
+    defaultRole: String = "MEMBER"
+    sendNotifications: Boolean = true
+    syncToNkaise: Boolean = true
+  ): MemberImportExecutionResponse!
 
   """
   Invite a new member to the Cooperative. Scope: "account".
@@ -27753,6 +29089,92 @@ type Mutation {
   ): Boolean
 
   """
+  Idempotently provisions or retries a Nkaise virtual bank account for a cooperative, organization, or member account.
+  """
+  ensureNkaiseBankAccount(
+    account: AccountReferenceInput!
+
+    """
+    Optional cooperative context when provisioning a member Nkaise Bank account.
+    """
+    cooperativeAccount: AccountReferenceInput
+  ): NkaiseBankAccount!
+
+  """
+  Validates a coupon/voucher code via Nkaise for the PaymentsWidget.
+  """
+  validateNkaiseCoupon(
+    account: AccountReferenceInput
+    code: String!
+    amount: Float!
+    currencyCode: String = "NGN"
+    purpose: String = "cooperative_contribution"
+  ): NkaiseCouponValidation!
+
+  """
+  Initiates an inbound payment through Nkaise payment rails for BetterLife.
+  """
+  initiateNkaisePayment(
+    account: AccountReferenceInput!
+    provider: String!
+    amount: Float!
+    originalAmount: Float
+    currency: String = "NGN"
+    country: String = "NG"
+    purpose: String = "cooperative_contribution"
+    serviceName: String
+    description: String
+    reference: String!
+    couponCode: String
+    customerEmail: String!
+    customerName: String!
+    customerPhone: String
+    orderId: String
+    metadata: JSON
+  ): NkaisePaymentInitResponse!
+
+  """
+  Verifies an inbound Nkaise payment and idempotently reconciles the linked BetterLife Order if orderId is provided.
+  """
+  verifyNkaisePayment(
+    account: AccountReferenceInput!
+    reference: String!
+    paymentReference: String
+    provider: String
+    country: String = "NG"
+    orderId: String
+  ): NkaisePaymentVerifyResponse!
+
+  """
+  Sends a context-bound 6-digit Nkaise payout OTP to the authenticated administrator.
+  """
+  sendNkaisePayoutOtp(
+    expense: ExpenseReferenceInput!
+    amount: Float!
+    currency: String = "NGN"
+    recipientName: String!
+    accountNumber: String!
+    bankCode: String!
+    bankName: String
+    channel: String = "email"
+  ): NkaisePayoutOtpResponse!
+
+  """
+  Verifies the context-bound Nkaise payout OTP, executes the Finecore/Nkaise bank transfer, and reconciles the BetterLife Expense status.
+  """
+  payExpenseWithNkaise(
+    expense: ExpenseReferenceInput!
+    code: String!
+    amount: Float!
+    currency: String = "NGN"
+    recipientName: String!
+    accountNumber: String!
+    bankCode: String!
+    bankName: String
+    saveBeneficiary: Boolean = false
+  ): NkaisePayoutExecuteResponse!
+
+  """
   Revoke an OAuth authorization. Scope: "account".
   """
   revokeOAuthAuthorization(
@@ -27810,11 +29232,6 @@ type Mutation {
     Reference to a Payment Method to update the order with
     """
     paymentMethod: PaymentMethodReferenceInput
-
-    """
-    To update the order with a PayPal subscription
-    """
-    paypalSubscriptionId: String
 
     """
     Reference to a Tier to update the order with
@@ -27918,14 +29335,6 @@ type Mutation {
     """
     force: Boolean
   ): [Order]!
-
-  """
-  Creates a Stripe payment intent
-  """
-  createStripePaymentIntent(
-    stripePaymentIntent: StripePaymentIntentInput!
-    guestInfo: GuestInfoInput
-  ): StripePaymentIntent!
 
   """
   To submit a new order. Scope: "orders".
@@ -28044,46 +29453,6 @@ type Mutation {
   ): Cooperative!
 
   """
-  Add a new payment method to be used with an Order. Scope: "orders".
-  """
-  addCreditCard(
-    """
-    The credit card info
-    """
-    creditCardInfo: CreditCardCreateInput!
-
-    """
-    Name associated to this credit card
-    """
-    name: String!
-
-    """
-    Whether this credit card should be saved for future payments
-    """
-    isSavedForLater: Boolean = true
-
-    """
-    Account to add the credit card to
-    """
-    account: AccountReferenceInput!
-  ): CreditCardWithStripeError!
-
-  """
-  Confirm a credit card is ready for use after strong customer authentication. Scope: "orders".
-  """
-  confirmCreditCard(paymentMethod: PaymentMethodReferenceInput!): CreditCardWithStripeError!
-
-  """
-  Creates a Stripe setup intent
-  """
-  createSetupIntent(host: AccountReferenceInput!, account: AccountReferenceInput!): SetupIntent!
-
-  """
-  Adds a Stripe payment method
-  """
-  addStripePaymentMethodFromSetupIntent(setupIntent: SetupIntentInput!, account: AccountReferenceInput!): PaymentMethod!
-
-  """
   Remove a payment method
   """
   removePaymentMethod(
@@ -28120,201 +29489,6 @@ type Mutation {
     """
     payoutMethod: PayoutMethodInput!
   ): PayoutMethod!
-
-  """
-  Generate a Plaid Link token
-  """
-  generatePlaidLinkToken(
-    """
-    The account to which the Plaid account should be connected
-    """
-    host: AccountReferenceInput!
-
-    """
-    Use this parameter to specify the import to update (when using the Plaid update flow)
-    """
-    transactionImport: TransactionsImportReferenceInput
-
-    """
-    The countries to enable in the accounts selection. Defaults to the host country.
-    """
-    countries: [CountryISO!]
-
-    """
-    The language to use in the Plaid Link flow. Defaults to "en".
-    """
-    locale: Locale
-
-    """
-    If true, the account selection flow will be enabled. Requires a `transactionImport`.
-    """
-    accountSelectionEnabled: Boolean
-  ): PlaidLinkTokenCreateResponse!
-
-  """
-  Connect a Plaid account
-  """
-  connectPlaidAccount(
-    """
-    The public token returned by the Plaid Link flow
-    """
-    publicToken: String!
-
-    """
-    The link token returned by `generatePlaidLinkToken`, used to verify the request
-    """
-    linkToken: String!
-
-    """
-    The account to which the Plaid account should be connected
-    """
-    host: AccountReferenceInput!
-
-    """
-    The name of the bank
-    """
-    sourceName: String
-
-    """
-    The name of the bank account
-    """
-    name: String
-  ): PlaidConnectAccountResponse!
-
-  """
-  Manually request a sync for Plaid account
-  """
-  syncPlaidAccount(
-    """
-    The connected account to refresh
-    """
-    connectedAccount: ConnectedAccountReferenceInput!
-  ): TransactionsImport! @deprecated(reason: "2025-07-23: Use `syncTransactionsImport` instead")
-
-  """
-  Refresh the list of sub-accounts & other metadata by re-fetching the account info
-  """
-  refreshPlaidAccount(
-    """
-    The Plaid connected account to refresh
-    """
-    connectedAccount: ConnectedAccountReferenceInput
-
-    """
-    The transactions import to refresh
-    """
-    transactionImport: TransactionsImportReferenceInput
-  ): PlaidConnectAccountResponse!
-
-  """
-  Generate a GoCardless link for bank account data access
-  """
-  generateGoCardlessLink(
-    """
-    Input for creating the GoCardless link
-    """
-    input: GoCardlessLinkInput!
-
-    """
-    The account to which the GoCardless link should be generated
-    """
-    host: AccountReferenceInput!
-  ): GoCardlessLink!
-
-  """
-  Connect a GoCardless account
-  """
-  connectGoCardlessAccount(
-    """
-    The requisition ID returned by the GoCardless flow
-    """
-    requisitionId: String!
-
-    """
-    The account to which the GoCardless account should be connected
-    """
-    host: AccountReferenceInput!
-
-    """
-    The name of the institution
-    """
-    sourceName: String
-
-    """
-    The name of the account. Will be inferred if not provided.
-    """
-    name: String
-
-    """
-    If re-connecting an existing account, the transactions import to reconnect
-    """
-    transactionImport: TransactionsImportReferenceInput
-  ): GoCardlessConnectAccountResponse!
-
-  """
-  Get the Stripe OAuth URL to initiate the account connection flow for a host. Scope: "connectedAccounts".
-  """
-  getStripeOAuthUrl(
-    """
-    The host account to connect Stripe to
-    """
-    account: AccountReferenceInput!
-
-    """
-    The URL or path to redirect the user to once the OAuth flow is complete
-    """
-    redirect: String
-  ): URL!
-
-  """
-  Complete the Stripe OAuth flow and connect the account to the host. Scope: "connectedAccounts".
-  """
-  connectStripeAccount(
-    """
-    The authorization code returned by Stripe in the OAuth callback
-    """
-    code: NonEmptyString!
-
-    """
-    The OAuth state token that was generated when initiating the connection
-    """
-    state: NonEmptyString!
-  ): StripeConnectAccountResponse!
-
-  """
-  Get the Wise (TransferWise) OAuth URL to initiate the account connection flow for a host. Scope: "connectedAccounts".
-  """
-  getTransferwiseOAuthUrl(
-    """
-    The host account to connect Wise to
-    """
-    account: AccountReferenceInput!
-
-    """
-    The URL or path to redirect the user to once the OAuth flow is complete
-    """
-    redirect: String
-  ): URL!
-
-  """
-  Complete the Wise (TransferWise) OAuth flow and connect the account to the host. Scope: "connectedAccounts".
-  """
-  connectTransferwiseAccount(
-    """
-    The authorization code returned by Wise in the OAuth callback
-    """
-    code: NonEmptyString!
-
-    """
-    The Wise profile id returned in the OAuth callback
-    """
-    profileId: NonEmptyString!
-
-    """
-    The OAuth state token that was generated when initiating the connection
-    """
-    state: NonEmptyString!
-  ): TransferwiseConnectAccountResponse!
 
   """
   [Root only] Edits account flags (deleted, banned, archived, trusted host)
@@ -28460,6 +29634,110 @@ type Mutation {
     """
     message: String
   ): Order!
+  createSavingsProduct(account: AccountReferenceInput!, product: SavingsProductCreateInput!): SavingsProduct!
+  updateSavingsProduct(product: SavingsProductReferenceInput!, patch: SavingsProductUpdateInput!): SavingsProduct!
+  setSavingsProductStatus(product: SavingsProductReferenceInput!, action: SavingsProductAction!): SavingsProduct!
+  openSavingsAccount(
+    product: SavingsProductReferenceInput!
+    memberAccount: AccountReferenceInput
+    nickname: String
+    targetAmountCents: Int
+    targetDate: DateTime
+    rolloverPolicy: SavingsRolloverPolicy
+    scheduleAmountCents: Int
+    scheduleFrequency: SavingsFrequency
+    dayOfMonth: Int
+    dayOfWeek: Int
+    autoDebit: Boolean = false
+  ): SavingsAccount!
+  updateSavingsAccountSettings(
+    savingsAccount: SavingsAccountReferenceInput!
+    settings: SavingsAccountSettingsInput!
+  ): SavingsAccount!
+  setSavingsAccountStatus(
+    savingsAccount: SavingsAccountReferenceInput!
+    action: SavingsAccountAction!
+    reason: String
+  ): SavingsAccount!
+  placeSavingsAccountHold(
+    savingsAccount: SavingsAccountReferenceInput!
+    amountCents: Int!
+    reason: SavingsHoldReason!
+    description: String
+    referenceType: String
+    referenceId: String
+  ): SavingsAccountHold!
+  releaseSavingsAccountHold(holdId: String!): SavingsAccountHold!
+  initiateSavingsDeposit(
+    savingsAccount: SavingsAccountReferenceInput!
+    amountCents: Int!
+    provider: String!
+    description: String
+    idempotencyKey: String
+  ): SavingsDepositInitResponse!
+  verifySavingsDeposit(depositId: String!, reference: String): SavingsDeposit!
+  recordManualSavingsDeposit(
+    savingsAccount: SavingsAccountReferenceInput!
+    amountCents: Int!
+    channel: SavingsDepositChannel = MANUAL_TELLER
+    description: String
+    externalReference: String
+    receiptUploadedFileId: Int
+    idempotencyKey: String
+  ): SavingsDeposit!
+  submitFieldAgentSavingsDeposit(
+    savingsAccount: SavingsAccountReferenceInput!
+    amountCents: Int!
+    description: String
+    fieldReference: String
+    receiptUploadedFileId: Int
+    idempotencyKey: String
+  ): SavingsDeposit!
+  approveFieldAgentSavingsDeposit(depositId: String!, approved: Boolean!, failureReason: String): SavingsDeposit!
+  previewSavingsImportBatch(
+    account: AccountReferenceInput!
+    fileName: String!
+    csvContent: String!
+  ): SavingsImportBatch!
+  commitSavingsImportBatch(batchId: String!): SavingsImportBatch!
+  upsertSavingsSchedule(
+    savingsAccount: SavingsAccountReferenceInput!
+    amountCents: Int!
+    frequency: SavingsFrequency!
+    dayOfMonth: Int
+    dayOfWeek: Int
+    autoDebit: Boolean = false
+  ): SavingsSchedule!
+  setSavingsScheduleStatus(scheduleId: String!, action: SavingsScheduleAction!): SavingsSchedule!
+  requestSavingsWithdrawal(
+    savingsAccount: SavingsAccountReferenceInput!
+    amountCents: Int
+    isAccountClosure: Boolean = false
+    payoutChannel: SavingsPayoutChannel = NKAISE_BANK_PAYOUT
+    destinationSavingsAccount: SavingsAccountReferenceInput
+    destinationBankDetails: JSON
+    reason: String
+    idempotencyKey: String
+  ): SavingsWithdrawal!
+  cancelSavingsWithdrawal(withdrawal: SavingsWithdrawalReferenceInput!, reason: String): SavingsWithdrawal!
+  reviewSavingsWithdrawal(
+    withdrawal: SavingsWithdrawalReferenceInput!
+    decision: SavingsWithdrawalReviewDecision!
+    reason: String
+  ): SavingsWithdrawal!
+  sendSavingsWithdrawalPayoutOtp(
+    withdrawal: SavingsWithdrawalReferenceInput!
+    channel: String = "email"
+  ): SavingsPayoutOtpResponse!
+  disburseSavingsWithdrawal(
+    withdrawal: SavingsWithdrawalReferenceInput!
+    otpCode: String
+    bankCodeOverride: String
+    accountNumberOverride: String
+    accountNameOverride: String
+    bankNameOverride: String
+  ): SavingsWithdrawal!
+  executeSavingsInterestPosting(account: AccountReferenceInput!, forcePosting: Boolean = true): SavingsInterestRun!
 
   """
   Refunds a transaction. Scope: "transactions".
@@ -29101,6 +30379,7 @@ input CooperativeCreateInput {
   countryISO: CountryISO
   currency: Currency
   website: String
+  socialLinks: [SocialLinkInput!]
   tags: [String]
   location: LocationInput
   githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
@@ -29116,6 +30395,11 @@ input CooperativeCreateInput {
   The profile background image, for the banner and social media sharing
   """
   backgroundImage: Upload
+}
+
+input SocialLinkInput {
+  type: SocialLinkType!
+  url: URL!
 }
 
 """
@@ -29259,11 +30543,6 @@ input ProjectCreateInput {
   backgroundImage: Upload
 }
 
-input SocialLinkInput {
-  type: SocialLinkType!
-  url: URL!
-}
-
 """
 Which data should be copied when duplicating the account
 """
@@ -29326,6 +30605,7 @@ input AccountUpdateInput {
   company: String
   tags: [String]
   location: LocationInput
+  countryISO: CountryISO
   socialLinks: [SocialLinkInput!]
   currency: Currency
 
@@ -30403,31 +31683,6 @@ input ExpenseInviteeOrganizationInput {
 }
 
 """
-A Stripe payment intent
-"""
-type StripePaymentIntent {
-  """
-  The ID of the Stripe payment intent
-  """
-  id: String!
-
-  """
-  The client secret of the Stripe payment intent
-  """
-  paymentIntentClientSecret: String!
-
-  """
-  The associated Stripe account ID
-  """
-  stripeAccount: String!
-
-  """
-  The publishable secret of the associated Stripe account
-  """
-  stripeAccountPublishableSecret: String!
-}
-
-"""
 Input type for creating an ExportRequest
 """
 input ExportRequestCreateInput {
@@ -30522,6 +31777,173 @@ type IndividualConfirmEmailResponse {
   sessionToken: String
 }
 
+input LoanProductCreateInput {
+  code: String
+  name: String!
+  slug: String
+  description: String
+  productType: LoanProductType = PERSONAL
+  isPublic: Boolean = true
+  currency: Currency!
+  minLoanAmountCents: Int = 0
+  maxLoanAmountCents: Int
+  defaultLoanAmountCents: Int
+  minTermCount: Int = 1
+  maxTermCount: Int = 24
+  defaultTermCount: Int = 12
+  repaymentFrequency: LoanRepaymentFrequency = MONTHLY
+  interestMethod: LoanInterestMethod = REDUCING_BALANCE
+  interestRateBps: Int = 1200
+  originationFeeFlatCents: Int = 0
+  originationFeeBps: Int = 0
+  originationFeeMode: LoanFeeDeductionMode = DEDUCT_FROM_DISBURSEMENT
+  latePenaltyFlatCents: Int = 0
+  latePenaltyBps: Int = 0
+  latePenaltyGraceDays: Int = 3
+  defaultThresholdDays: Int = 90
+  savingsMultiplier: Int
+  collateralCoverageBps: Int = 0
+  requiresGuarantors: Boolean = false
+  minGuarantorsCount: Int = 0
+  guarantorCollateralBps: Int = 0
+  requiresActiveMembership: Boolean = true
+  minMembershipDays: Int = 0
+  requiresKycVerification: Boolean = false
+  maxActiveLoansPerMember: Int = 1
+  allowEarlyRepayment: Boolean = true
+  earlyRepaymentFeeBps: Int = 0
+  allowSavingsAutoRepay: Boolean = false
+  requiresDualApprovalAboveAmountCents: Int
+  eligibilityRules: JSON
+  activateImmediately: Boolean = false
+}
+
+input LoanProductUpdateInput {
+  name: String
+  description: String
+  isPublic: Boolean
+  minLoanAmountCents: Int
+  maxLoanAmountCents: Int
+  defaultLoanAmountCents: Int
+  minTermCount: Int
+  maxTermCount: Int
+  defaultTermCount: Int
+  repaymentFrequency: LoanRepaymentFrequency
+  interestMethod: LoanInterestMethod
+  interestRateBps: Int
+  originationFeeFlatCents: Int
+  originationFeeBps: Int
+  originationFeeMode: LoanFeeDeductionMode
+  latePenaltyFlatCents: Int
+  latePenaltyBps: Int
+  latePenaltyGraceDays: Int
+  defaultThresholdDays: Int
+  savingsMultiplier: Int
+  collateralCoverageBps: Int
+  requiresGuarantors: Boolean
+  minGuarantorsCount: Int
+  guarantorCollateralBps: Int
+  requiresActiveMembership: Boolean
+  minMembershipDays: Int
+  requiresKycVerification: Boolean
+  maxActiveLoansPerMember: Int
+  allowEarlyRepayment: Boolean
+  earlyRepaymentFeeBps: Int
+  allowSavingsAutoRepay: Boolean
+  requiresDualApprovalAboveAmountCents: Int
+  eligibilityRules: JSON
+}
+
+enum LoanProductAction {
+  ACTIVATE
+  PAUSE
+  RESUME
+  ARCHIVE
+}
+
+input LoanApplicationInput {
+  account: AccountReferenceInput!
+  memberAccount: AccountReferenceInput
+  product: LoanProductReferenceInput!
+  requestedAmountCents: Int!
+  termCount: Int
+  disbursementChannel: LoanDisbursementChannel = NKAISE_BANK_PAYOUT
+  destinationSavingsAccount: SavingsAccountReferenceInput
+  destinationBankDetails: JSON
+  guarantorMemberAccounts: [AccountReferenceInput!]
+  purpose: String
+  idempotencyKey: String
+}
+
+input LoanGuarantorReferenceInput {
+  id: String
+  legacyId: Int
+}
+
+type LoanDisbursementOtpResponse {
+  success: Boolean!
+  message: String!
+}
+
+type LoanRepaymentInitResponse {
+  repayment: LoanRepayment!
+  paymentInit: JSON!
+}
+
+input LoanRepaymentReferenceInput {
+  id: String
+  legacyId: Int
+}
+
+type LoanSeizeCollateralResponse {
+  loan: Loan!
+  seizedTotalAmount: Amount!
+}
+
+type MemberImportPreviewResponse {
+  headers: [String!]!
+  mapping: JSON!
+  stats: MemberImportPreviewStats!
+  sampleRows: [JSON]!
+  errorReportCsv: String
+}
+
+type MemberImportPreviewStats {
+  total: Int!
+  valid: Int!
+  invalid: Int!
+  duplicatesInFile: Int!
+  existingMatches: Int!
+  phoneOnlyCount: Int!
+}
+
+enum MemberImportDuplicatePolicy {
+  SKIP
+  UPDATE
+  ERROR
+}
+
+type MemberImportExecutionResponse {
+  status: String!
+  stats: MemberImportExecutionStats!
+  errorReportCsv: String
+  results: [JSON]!
+}
+
+type MemberImportExecutionStats {
+  processed: Int!
+  created: Int!
+  updated: Int!
+  skipped: Int!
+  failed: Int!
+  phoneOnlyCreated: Int!
+}
+
+enum MemberImportActivationMode {
+  ACTIVE_ROSTER
+  INVITE_ONLY
+}
+
 input MemberInvitationReferenceInput {
   """
   The public id identifying the member invitation (ie: dgm9bnk8-0437xqry-ejpvzeol-jdayw5re, mi_xxxxxxxx)
@@ -30593,6 +32015,46 @@ input ManualPaymentProviderUpdateInput {
   balanceAccountingCategory: AccountingCategoryReferenceInput
 }
 
+type NkaiseCouponValidation {
+  code: String!
+  originalAmount: Float!
+  discountAmount: Float!
+  finalPayableAmount: Float!
+  isFullCoverage: Boolean!
+  currencyCode: String!
+}
+
+type NkaisePaymentInitResponse {
+  status: String!
+  reference: String!
+  message: String
+  data: JSON
+}
+
+type NkaisePaymentVerifyResponse {
+  success: Boolean!
+  status: String!
+  reference: String!
+  paymentReference: String
+  provider: String
+  message: String
+  data: JSON
+}
+
+type NkaisePayoutOtpResponse {
+  success: Boolean!
+  message: String
+}
+
+type NkaisePayoutExecuteResponse {
+  success: Boolean!
+  expenseStatus: String
+  payoutId: String
+  reference: String
+  message: String
+  data: JSON
+}
+
 input OAuthAuthorizationReferenceInput {
   """
   The id identifying the OAuth Authorization (ie: dgm9bnk8-0437xqry-ejpvzeol-jdayw5re, utok_xxxxxxxx)
@@ -30610,17 +32072,6 @@ type OrderWithPayment {
   If donating as a guest, this will contain your guest token to confirm your order
   """
   guestToken: String
-
-  """
-  This field will be set if the order was created but there was an error with Stripe during the payment
-  """
-  stripeError: StripeError
-}
-
-type StripeError {
-  message: String
-  account: String
-  response: JSON
 }
 
 """
@@ -30809,42 +32260,9 @@ input PaymentMethodInput {
   isSavedForLater: Boolean
 
   """
-  When creating a credit card, use this field to set its info
-  """
-  creditCardInfo: CreditCardCreateInput
-
-  """
-  To pass when type is PAYPAL
-  """
-  paypalInfo: PaypalPaymentInput
-
-  """
-  The Stripe Payment Intent ID used in this checkout
-  """
-  stripePaymentIntentId: String
-
-  """
   The Manual Payment Provider ID used in this checkout
   """
   manualPaymentProvider: ManualPaymentProviderReferenceInput
-}
-
-input CreditCardCreateInput {
-  token: String!
-  brand: String @deprecated(reason: "2022-11-22: the `token` parameter is sufficient")
-  country: String @deprecated(reason: "2022-11-22: the `token` parameter is sufficient")
-  expMonth: Int @deprecated(reason: "2022-11-22: the `token` parameter is sufficient")
-  expYear: Int @deprecated(reason: "2022-11-22: the `token` parameter is sufficient")
-  fullName: String @deprecated(reason: "2022-11-22: the field was not used since 2017")
-  funding: String @deprecated(reason: "2022-11-22: the `token` parameter is sufficient")
-  zip: String
-}
-
-input PaypalPaymentInput {
-  token: String
-  data: JSON
-  orderId: String
-  subscriptionId: String
 }
 
 """
@@ -30945,31 +32363,6 @@ enum ProcessOrderAction {
   To mark the order as paid
   """
   MARK_AS_PAID
-}
-
-"""
-Input to create a Stripe payment intent
-"""
-input StripePaymentIntentInput {
-  """
-  The amount to create a Stripe payment intent for
-  """
-  amount: AmountInput!
-
-  """
-  The payer account
-  """
-  fromAccount: AccountReferenceInput
-
-  """
-  The payee account
-  """
-  toAccount: AccountReferenceInput!
-
-  """
-  The frequency of the contribution
-  """
-  frequency: ContributionFrequency
 }
 
 """
@@ -31128,6 +32521,9 @@ input OrganizationCreateInput {
   slug: String!
   description: String
   website: String @deprecated(reason: "2024-11-12: Please use socialLinks")
+  socialLinks: [SocialLinkInput!]
+  tags: [String]
+  location: LocationInput
   settings: JSON
 
   """
@@ -31160,188 +32556,6 @@ input CaptchaInputType {
   The captcha provider (HCAPTCHA, RECAPTCHA, or TURNSTILE)
   """
   provider: String!
-}
-
-type CreditCardWithStripeError {
-  """
-  The payment method created
-  """
-  paymentMethod: PaymentMethod!
-
-  """
-  This field will be set if there was an error with Stripe during strong customer authentication
-  """
-  stripeError: StripeError
-}
-
-"""
-A Stripe setup intent
-"""
-type SetupIntent {
-  id: String!
-  setupIntentClientSecret: String!
-  stripeAccount: String!
-  stripeAccountPublishableSecret: String!
-}
-
-"""
-A Stripe setup intent
-"""
-input SetupIntentInput {
-  id: String!
-  stripeAccount: String!
-}
-
-type PlaidLinkTokenCreateResponse {
-  """
-  The link token that will be used to initialize the Plaid Link flow.
-  """
-  linkToken: String!
-
-  """
-  The expiration date for the link token in ISO 8601 format.
-  """
-  expiration: String!
-
-  """
-  A unique identifier for the request, which can be used for troubleshooting.
-  """
-  requestId: String!
-
-  """
-  A URL of a Plaid-hosted Link flow that will use the Link token returned by this request. Only present if the client is enabled for Host
-  """
-  hostedLinkUrl: String
-}
-
-input TransactionsImportReferenceInput {
-  """
-  The id of the row (ie: ti_xxxxxxxx)
-  """
-  id: NonEmptyString!
-}
-
-"""
-The locale in the format of a BCP 47 (RFC 5646) standard string
-"""
-scalar Locale
-
-type PlaidConnectAccountResponse {
-  """
-  The connected account that was created
-  """
-  connectedAccount: ConnectedAccount!
-
-  """
-  The transactions import that was created
-  """
-  transactionsImport: TransactionsImport!
-}
-
-"""
-A GoCardless link for bank account data access
-"""
-type GoCardlessLink {
-  """
-  The unique identifier for the requisition
-  """
-  id: String!
-
-  """
-  The date & time at which the requisition was created
-  """
-  createdAt: DateTime!
-
-  """
-  The reference for the requisition
-  """
-  reference: String!
-
-  """
-  The requisition ID for the link
-  """
-  requisitionId: String!
-
-  """
-  Redirect URL to your application after end-user authorization with ASPSP
-  """
-  redirect: URL!
-
-  """
-  The institution ID for this requisition
-  """
-  institutionId: String!
-
-  """
-  Link to initiate authorization with Institution
-  """
-  link: String
-}
-
-"""
-Input for creating a GoCardless link
-"""
-input GoCardlessLinkInput {
-  """
-  The institution ID for this requisition
-  """
-  institutionId: String!
-
-  """
-  Maximum number of days of transaction data to retrieve (default to the maximum allowed by the institution)
-  """
-  maxHistoricalDays: Int
-
-  """
-  Number of days from acceptance that the access can be used (default to the maximum allowed by the institution)
-  """
-  accessValidForDays: Int
-
-  """
-  A two-letter country code (ISO 639-1) (default: "en")
-  """
-  userLanguage: Locale
-
-  """
-  Option to enable account selection view for the end user (default: true)
-  """
-  accountSelection: Boolean
-}
-
-type GoCardlessConnectAccountResponse {
-  """
-  The connected account that was created
-  """
-  connectedAccount: ConnectedAccount!
-
-  """
-  The transactions import that was created
-  """
-  transactionsImport: TransactionsImport!
-}
-
-type StripeConnectAccountResponse {
-  """
-  The connected account that was created
-  """
-  connectedAccount: ConnectedAccount!
-
-  """
-  The URL to redirect the user to once the connection is complete
-  """
-  redirectUrl: URL
-}
-
-type TransferwiseConnectAccountResponse {
-  """
-  The connected account that was created
-  """
-  connectedAccount: ConnectedAccount!
-
-  """
-  The URL to redirect the user to once the connection is complete
-  """
-  redirectUrl: URL
 }
 
 enum AccountCacheType {
@@ -31377,6 +32591,174 @@ type BanAccountResponse {
   The accounts impacted by the mutation
   """
   accounts: [Account!]!
+}
+
+input SavingsProductCreateInput {
+  code: String
+  name: String!
+  slug: String
+  description: String
+  productType: SavingsProductType = REGULAR
+  isPublic: Boolean = true
+  currency: Currency!
+  defaultContributionAmountCents: Int = 0
+  minDepositAmountCents: Int = 0
+  maxDepositAmountCents: Int
+  openingBalanceAmountCents: Int = 0
+  minBalanceAmountCents: Int = 0
+  maxBalanceAmountCents: Int
+  defaultTargetAmountCents: Int
+  frequency: SavingsFrequency = FLEXIBLE
+  allowAdHocDeposits: Boolean = true
+  allowCustomContributionAmount: Boolean = true
+  gracePeriodDays: Int = 3
+  lateDepositFeeAmountCents: Int = 0
+  lateDepositFeeBps: Int = 0
+  interestRateBps: Int = 0
+  interestRateTiers: [SavingsInterestTierInput!]
+  interestCalculationMethod: InterestCalculationMethod = DAILY_BALANCE
+  interestCompoundingPeriod: InterestCompoundingPeriod = MONTHLY
+  interestPostingFrequency: InterestPostingFrequency = MONTHLY
+  dayCountConvention: DayCountConvention = ACTUAL_365
+  minBalanceForInterestCents: Int = 0
+  withholdingTaxBps: Int = 0
+  withdrawalPolicy: SavingsWithdrawalPolicy = ANYTIME
+  maxWithdrawalsPerMonth: Int
+  minWithdrawalAmountCents: Int = 0
+  maxWithdrawalAmountPerRequestCents: Int
+  maxWithdrawalAmountPerMonthCents: Int
+  lockInDays: Int = 0
+  tenorDays: Int
+  withdrawalNoticeDays: Int = 0
+  allowEarlyWithdrawal: Boolean = true
+  earlyWithdrawalPenaltyBps: Int = 0
+  earlyWithdrawalForfeitInterest: Boolean = false
+  earlyWithdrawalFlatFeeCents: Int = 0
+  withdrawalFeeFlatCents: Int = 0
+  withdrawalFeeBps: Int = 0
+  requiresApprovalAboveAmountCents: Int
+  requiresDualApprovalAboveAmountCents: Int
+  maintenanceFeeAmountCents: Int = 0
+  maintenanceFeeFrequency: SavingsMaintenanceFeeFrequency = NONE
+  dormancyThresholdDays: Int = 365
+  maxAccountsPerMember: Int = 1
+  requiresActiveMembership: Boolean = true
+  requiresKycVerification: Boolean = false
+  requiresAccountApproval: Boolean = false
+  allowLoanCollateralLien: Boolean = true
+  defaultRolloverPolicy: SavingsRolloverPolicy = PAYOUT_TO_WALLET
+  principalAccountingCategoryId: Int
+  interestExpenseCategoryId: Int
+  feeIncomeCategoryId: Int
+  eligibilityRules: JSON
+  activateImmediately: Boolean = true
+}
+
+input SavingsInterestTierInput {
+  minBalanceCents: Int!
+  maxBalanceCents: Int
+  rateBps: Int!
+}
+
+input SavingsProductUpdateInput {
+  name: String
+  description: String
+  isPublic: Boolean
+  defaultContributionAmountCents: Int
+  minDepositAmountCents: Int
+  maxDepositAmountCents: Int
+  openingBalanceAmountCents: Int
+  minBalanceAmountCents: Int
+  maxBalanceAmountCents: Int
+  defaultTargetAmountCents: Int
+  frequency: SavingsFrequency
+  allowAdHocDeposits: Boolean
+  allowCustomContributionAmount: Boolean
+  gracePeriodDays: Int
+  lateDepositFeeAmountCents: Int
+  lateDepositFeeBps: Int
+  interestRateBps: Int
+  interestRateTiers: [SavingsInterestTierInput!]
+  interestCalculationMethod: InterestCalculationMethod
+  interestCompoundingPeriod: InterestCompoundingPeriod
+  interestPostingFrequency: InterestPostingFrequency
+  dayCountConvention: DayCountConvention
+  minBalanceForInterestCents: Int
+  withholdingTaxBps: Int
+  withdrawalPolicy: SavingsWithdrawalPolicy
+  maxWithdrawalsPerMonth: Int
+  minWithdrawalAmountCents: Int
+  maxWithdrawalAmountPerRequestCents: Int
+  maxWithdrawalAmountPerMonthCents: Int
+  lockInDays: Int
+  tenorDays: Int
+  withdrawalNoticeDays: Int
+  allowEarlyWithdrawal: Boolean
+  earlyWithdrawalPenaltyBps: Int
+  earlyWithdrawalForfeitInterest: Boolean
+  earlyWithdrawalFlatFeeCents: Int
+  withdrawalFeeFlatCents: Int
+  withdrawalFeeBps: Int
+  requiresApprovalAboveAmountCents: Int
+  requiresDualApprovalAboveAmountCents: Int
+  maintenanceFeeAmountCents: Int
+  maintenanceFeeFrequency: SavingsMaintenanceFeeFrequency
+  dormancyThresholdDays: Int
+  maxAccountsPerMember: Int
+  requiresActiveMembership: Boolean
+  requiresKycVerification: Boolean
+  requiresAccountApproval: Boolean
+  allowLoanCollateralLien: Boolean
+  defaultRolloverPolicy: SavingsRolloverPolicy
+  principalAccountingCategoryId: Int
+  interestExpenseCategoryId: Int
+  feeIncomeCategoryId: Int
+  eligibilityRules: JSON
+}
+
+enum SavingsProductAction {
+  ACTIVATE
+  PAUSE
+  ARCHIVE
+}
+
+input SavingsAccountSettingsInput {
+  nickname: String
+  targetAmountCents: Int
+  targetDate: DateTime
+  rolloverPolicy: SavingsRolloverPolicy
+}
+
+enum SavingsAccountAction {
+  APPROVE
+  REJECT
+  FREEZE
+  UNFREEZE
+  REACTIVATE
+  CLOSE
+}
+
+type SavingsDepositInitResponse {
+  deposit: SavingsDeposit!
+  paymentInit: JSON!
+}
+
+enum SavingsScheduleAction {
+  PAUSE
+  RESUME
+  CANCEL
+}
+
+type SavingsPayoutOtpResponse {
+  success: Boolean!
+  message: String
+}
+
+input TransactionsImportReferenceInput {
+  """
+  The id of the row (ie: ti_xxxxxxxx)
+  """
+  id: NonEmptyString!
 }
 
 input TransactionsImportAssignmentInput {
@@ -31638,8 +33020,7 @@ input VirtualCardInput {
 }
 
 enum VirtualCardProvider {
-  PRIVACY
-  STRIPE
+  NKAISE
 }
 
 """
